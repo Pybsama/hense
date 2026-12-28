@@ -6,11 +6,17 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 	"net"
+	"os"
 )
 
-// Use the actual peer address. Do not trust client-supplied forwarding headers.
+// Production binds only to loopback. Caddy overwrites this header on every request.
 func budget(r *web.Request, email, action string) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if os.Getenv("HENSE_BEHIND_CADDY") == "true" {
+		if ip := net.ParseIP(r.Header.Get("X-Hense-IP")); ip != nil {
+			host = ip.String()
+		}
+	}
 	limit := 5
 	if action == "verify" {
 		limit = 15

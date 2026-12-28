@@ -19,7 +19,6 @@ import (
 	"log"
 	"math/big"
 	"net/mail"
-	"net/smtp"
 	"net/url"
 	"os"
 	"strings"
@@ -201,9 +200,8 @@ func Auth(r *web.Request) *web.Response {
 		if q, _ := result.RowsAffected(); q == 0 {
 			return fail("Please wait 30 seconds before requesting another code.")
 		}
-		msg := "From: Hense <hello@hense.test>\r\nTo: " + email + "\r\nSubject: Verify your Hense email\r\n\r\nYour Hense code is " + code + ". It expires in 10 minutes.\r\n"
-		if e = smtp.SendMail("mail:1025", nil, "hello@hense.test", []string{email}, []byte(msg)); e != nil {
-			return fail("Local inbox unavailable. Try again shortly.")
+		if e = deliver(r, email, "Verify your Hense email", "Your Hense code is "+code+". It expires in 10 minutes."); e != nil {
+			return fail("We couldn’t send the email. Try again later.")
 		}
 		return web.JSON(M{})
 	case "verify":
@@ -310,8 +308,7 @@ func Auth(r *web.Request) *web.Response {
 				return problem(e)
 			}
 			if c.Purpose == "recover" {
-				msg := "From: Hense <hello@hense.test>\r\nTo: " + c.Email + "\r\nSubject: Your Hense passkeys changed\r\n\r\nAccount recovery completed. Your previous passkeys and sessions have been disabled.\r\n"
-				if e := smtp.SendMail("mail:1025", nil, "hello@hense.test", []string{c.Email}, []byte(msg)); e != nil {
+				if e := deliver(r, c.Email, "Your Hense passkeys changed", "Account recovery completed. Your previous passkeys and sessions have been disabled."); e != nil {
 					log.Print("Could not deliver recovery notice")
 				}
 			}

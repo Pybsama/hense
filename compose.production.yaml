@@ -1,0 +1,27 @@
+services:
+  db:
+    restart: unless-stopped
+    ports: !reset []
+  mail:
+    profiles: [local-only]
+  outbound:
+    restart: unless-stopped
+  inspector:
+    restart: unless-stopped
+  ssr:
+    restart: unless-stopped
+  media:
+    restart: unless-stopped
+    image: hense-runtime:production
+  web:
+    image: hense-runtime:production
+    restart: unless-stopped
+    volumes:
+      - /opt/hense-data/storage:/srv/storage
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://hense.social
+      HENSE_BEHIND_CADDY: "true"
+      SESSION_SECURE_COOKIE: "true"
+      RESEND_API_KEY: ${RESEND_API_KEY:-}

@@ -163,7 +163,7 @@ export function Tools({
     function pass(register: boolean) {
         run('Waiting for your passkey…', async () => {
             if (!window.PublicKeyCredential || !PublicKeyCredential.parseCreationOptionsFromJSON)
-                throw Error('Use a recent browser on localhost to sign in with a passkey.');
+                throw Error('Use a recent browser with passkey support to sign in with a passkey.');
             const key = register
                 ? await navigator.credentials.create({
                       publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey),
@@ -358,9 +358,9 @@ export function Tools({
                 }}
             >
                 <p>Enter the six-digit code for {email}. It expires in 10 minutes.</p>
-                <a className="accent" href="http://localhost:8027" target="_blank" rel="noreferrer">
+                {window.location.hostname === 'localhost' && <a className="accent" href="http://localhost:8027" target="_blank" rel="noreferrer">
                     Open local inbox ↗
-                </a>
+                </a>}
                 <label>
                     Verification code
                     <input

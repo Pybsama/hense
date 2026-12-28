@@ -1,0 +1,14 @@
+hense.social {
+    encode gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Frame-Options DENY
+    }
+    reverse_proxy 127.0.0.1:8097 {
+        header_up X-Hense-IP {remote_host}
+    }
+}
+www.hense.social {
+    redir https://hense.social{uri} permanent
+}

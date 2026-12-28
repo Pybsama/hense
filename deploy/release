@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+exec 9>/run/hense.lock
+flock -w 900 9
+sha=${SSH_ORIGINAL_COMMAND:-${1:-}}
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || exit 2
+cd /opt/hense
+git fetch -q origin main
+[[ $(git rev-parse FETCH_HEAD) == "$sha" ]] || { echo "Superseded by newer main"; exit 1; }
+release=$(mktemp -d "/opt/releases/$sha.XXXXXXXX")
+git archive "$sha" | tar -x -C "$release"
+cd "$release"
+mkdir .local
+docker run --rm -v "$release:/src" -w /src -v /opt/npmcache:/root/.npm node:24-alpine sh -ec '
+  npm ci --no-audit --no-fund
+  npm run types:check
+  npm run build:ssr'
+docker run --rm --network none -v "$release:/srv:ro" -w /srv mcr.microsoft.com/playwright:v1.66.1-noble node --test scripts/claude.test.mjs scripts/codex.test.mjs scripts/transcript.test.mjs
+docker run --rm -v "$release:/src" -w /src -v /opt/gomod:/go/pkg/mod -v /opt/gocache:/root/.cache/go-build golang:1.27-alpine sh -ec '
+  go test ./...
+  go build -o .local/app .
+  go build -o .local/media ./cmd/media'
+compose() {
+  docker compose -p hense --env-file /opt/hense/.env -f compose.yaml -f compose.production.yaml "$@"
+}
+compose build web
+compose up -d --wait db
+previous=$(readlink /opt/hense-current || true)
+activate() {
+  compose up -d --no-build --force-recreate --no-deps outbound media ssr inspector web || return 1
+  for i in {1..45}; do
+    if curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/up >/dev/null 2>&1 &&
+       curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/ | grep -q 'build/assets'; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+if ! activate; then
+  echo 'Health check failed'
+  if [[ -d "$previous" ]]; then (cd "$previous" && compose build web && activate); fi
+  exit 1
+fi
+ln -sfn "$release" /opt/hense-current
+install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
+systemctl reload caddy
+echo "Deployed $sha"
+for old in /opt/releases/*; do
+  [[ "$old" == "$release" || "$old" == "$previous" ]] && continue
+  [[ "$old" =~ ^/opt/releases/[0-9a-f]{40}\.[a-zA-Z0-9]{8}$ ]] && find "$old" -depth -delete
+done
