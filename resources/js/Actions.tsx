@@ -144,7 +144,7 @@ export function Tools({
         } catch (e) {
             warn(
                 e instanceof DOMException
-                    ? 'Passkey cancelled or unavailable. Try again on a supported device.'
+                    ? 'Passkey request didn’t finish. Please try again.'
                     : e instanceof Error
                       ? e.message
                       : 'Please try again.',
@@ -169,6 +169,9 @@ export function Tools({
         status('Verify with an existing passkey…');
         const credential = await navigator.credentials.get({
             publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(result.reverify.publicKey),
+        }).catch((error) => {
+            if (!(error instanceof DOMException)) throw error;
+            throw Error('Verification didn’t finish. Choose an existing Hense passkey and try again.');
         });
         if (!credential) throw Error('Verification cancelled.');
         await api('auth/reverify', { credential: (credential as PublicKeyCredential).toJSON() });
@@ -176,6 +179,20 @@ export function Tools({
         const retry = await api(path, { key });
         if (retry.reverify) throw Error('Verification expired. Try again.');
         return retry;
+    }
+    async function saveAdditionalPasskey(options: PublicKeyCredentialCreationOptionsJSON) {
+        const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
+        let key;
+        try {
+            key = await navigator.credentials.create({ publicKey });
+        } catch (error) {
+            if (!(error instanceof DOMException)) throw error;
+            if (error.name === 'InvalidStateError')
+                throw Error('A Hense passkey is already saved here. Choose another password manager or security key to add a backup.');
+            throw Error('Couldn’t save a new passkey. Try again or choose another password manager.');
+        }
+        if (!key) throw Error('Passkey creation cancelled.');
+        await api('auth/register', { credential: (key as PublicKeyCredential).toJSON() });
     }
     function pass(register: boolean) {
         run('Waiting for your passkey…', async () => {
@@ -537,15 +554,7 @@ export function Tools({
                                 onClick={() =>
                                     run('Waiting for your new passkey…', async () => {
                                         const options = await changePasskey('additional');
-                                        const key = await navigator.credentials.create({
-                                            publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
-                                                options.publicKey,
-                                            ),
-                                        });
-                                        if (!key) throw Error('Please try again.');
-                                        await api('auth/register', {
-                                            credential: (key as PublicKeyCredential).toJSON(),
-                                        });
+                                        await saveAdditionalPasskey(options.publicKey);
                                         listKeys(await api('auth/keys'));
                                     })
                                 }

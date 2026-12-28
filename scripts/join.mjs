@@ -77,6 +77,21 @@ async function checkPasskeyChanges() {
     await p.getByText('Passkey 1', {exact:false}).first().waitFor();
     await input('Display name', 'Unsaved name');
     assert.ok((await request('additional')).data.publicKey);
+    // The same authenticator already has the account's passkey, as with a synced phone.
+    await click('Add a passkey');
+    await p.getByText(/A Hense passkey is already saved here/).waitFor();
+    assert.equal((await request('keys')).data.length, 1);
+
+    await p.evaluate(() => {
+        const credentials = navigator.credentials;
+        credentials.create = async () => {
+            delete credentials.create;
+            throw new DOMException('Cancelled', 'NotAllowedError');
+        };
+    });
+    await click('Add a passkey');
+    await p.getByText(/Couldn’t save a new passkey/).waitFor();
+    assert.equal((await request('keys')).data.length, 1);
     expire();
     const options = (await request('additional')).data.reverify.publicKey;
     assert.equal(options.userVerification, 'required');
@@ -92,7 +107,7 @@ async function checkPasskeyChanges() {
         };
     });
     await click('Add a passkey');
-    await p.getByText(/Passkey cancelled/).waitFor();
+    await p.getByText(/Verification didn’t finish/).waitFor();
     assert.equal((await request('keys')).data.length, 1);
 
     // Authenticate with the first device, then select another for creation.
