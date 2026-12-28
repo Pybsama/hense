@@ -2,11 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { isShare, readTurns } from './chat.mjs';
+import { checkDestination, isShare, readTurns } from './chat.mjs';
 
 const codex = JSON.parse(readFileSync(new URL('../reader/providers.json', import.meta.url))).find(
     (p) => p.name === 'Codex',
 );
+
+test('Codex links can opt out of universal links without changing the conversation', () => {
+    const source = 'https://chatgpt.com/s/cx_0123456789abcdef0123456789abcdef';
+    const link = source + '?no_universal_links=1';
+    assert.ok(isShare(link));
+    assert.equal(checkDestination(link, link, 200, source), source);
+    assert.ok(!isShare(link + '&token=x'));
+});
 
 test('Codex snapshots preserve follow-ups, skip commands and stop after four messages', async () => {
     assert.ok(isShare('https://chatgpt.com/s/cx_0123456789abcdef0123456789abcdef'));

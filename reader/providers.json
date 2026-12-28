@@ -52,7 +52,7 @@
     {
         "name": "Codex",
         "icon": "codex-color",
-        "pattern": "chatgpt[.]com/s/cx_[a-f0-9]{32}",
+        "pattern": "chatgpt[.]com/s/cx_[a-f0-9]{32}([?]no_universal_links=1)?",
         "hosts": ["cdn.oaistatic.com", "persistent.oaistatic.com"],
         "user": "[data-turn-transcript] [data-user-message-bubble]",
         "assistant": "[data-turn-transcript] [data-local-conversation-final-assistant]"
