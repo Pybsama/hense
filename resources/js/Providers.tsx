@@ -1,15 +1,21 @@
 import registry from '../../reader/providers.json';
+import privateParams from '../../reader/private-params.txt?raw';
+
+const privateParam = new RegExp(privateParams.trim(), 'i');
 export function identify(link: string) {
-    return registry.find((p) => new RegExp('^https://' + p.pattern + '$').test(link));
-}
-export function normalize(value: string) {
-    const link = value.trim();
-    if (identify(link)) return link;
-    const clean = link.split(/[?#]/)[0].replace(/\/$/, '');
-    if (identify(clean) && !/(?:invite|token|key|secret|access)=/i.test(link)) return clean;
-    return link;
+    const source = link.split(/[?#]/)[0].replace(/\/$/, '');
+    return registry.find((p) => new RegExp('^https://' + p.pattern + '$').test(source));
 }
 export function linkIssue(link: string) {
+    if (/\s/.test(link)) return 'Check the link and try again.';
+    if (new TextEncoder().encode(link).length > 4096) return 'This link is too long.';
+    try {
+        const suffix = link.slice(link.split(/[?#]/)[0].length);
+        if (privateParam.test(decodeURIComponent(suffix.replace(/\+/g, ' '))))
+            return 'Use a public share link without private access or redirect parameters.';
+    } catch {
+        return 'Check the link and try again.';
+    }
     if (identify(link)) return '';
     if (link.startsWith('https://cursor.com/')) return 'Choose Public in Cursor and paste the cursor.com/s/ link.';
     if (link.startsWith('https://claude.ai/')) return 'Choose Share in Claude and paste the public snapshot link.';

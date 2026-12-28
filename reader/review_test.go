@@ -154,13 +154,20 @@ func TestSourceAndPublication(t *testing.T) {
 	results := make(chan outcome, 2)
 	for _, u := range []string{short, long} {
 		go func() {
-			id, existing, e := savePost(ctx, account, u, []byte(`[{"role":"user","text":"fixed"}]`), Form{Description: u, Models: []string{}})
+			id, existing, e := savePost(ctx, account, u, []byte(`[{"role":"user","text":"fixed"}]`), Form{URL: u + "?view=a%2Bb&lang=en#turn-2", Description: u, Models: []string{}})
 			results <- outcome{id, existing, e}
 		}()
 	}
 	a, b := <-results, <-results
 	if a.e != nil || b.e != nil || a.id != b.id || a.existing == b.existing {
 		t.Fatal(a, b)
+	}
+	var saved, base string
+	if err := d.QueryRowContext(ctx, "SELECT original_url,source_url FROM posts WHERE id=$1", a.id).Scan(&saved, &base); err != nil || saved != base+"?view=a%2Bb&lang=en#turn-2" {
+		t.Fatal(saved, base, err)
+	}
+	if id, existing, err := savePost(ctx, account, publicSource(base+"?lang=fr"), []byte("[]"), Form{URL: base + "?lang=fr", Models: []string{}}); err != nil || !existing || id != a.id {
+		t.Fatal(id, existing, err)
 	}
 	query("INSERT INTO posts(handle,source_url,description,preview) VALUES('local',$1,'second','[]')", long)
 	stub.canonical = long + "other"
@@ -246,7 +253,10 @@ func TestPublishChecksSessionAndModeration(t *testing.T) {
 	if _, e := d.ExecContext(ctx, "INSERT INTO sources(url) VALUES($1)", source); e != nil {
 		t.Fatal(e)
 	}
-	save := func() error { _, _, e := savePost(ctx, a, source, []byte("[]"), Form{Models: []string{}}); return e }
+	save := func() error {
+		_, _, e := savePost(ctx, a, source, []byte("[]"), Form{URL: source, Models: []string{}})
+		return e
+	}
 	if _, e := d.ExecContext(ctx, "UPDATE users SET revision=gen_random_uuid()"); e != nil {
 		t.Fatal(e)
 	}

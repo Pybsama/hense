@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "2026_12_30_000001_safety", Run: safety},
 	{Name: "2026_12_30_000002_operations", Run: operations},
 	{Name: "2026_12_30_000003_public_profiles", Run: publicProfiles},
+	{Name: "2026_12_30_000004_original_url", Run: originalURL},
 }

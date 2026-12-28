@@ -144,15 +144,16 @@ func Write(r *web.Request) *web.Response {
 	case "block", "like", "follow", "reply":
 		return social(r, a, action, f)
 	case "preview":
-		if providerName(f.URL) == "" {
+		source := publicSource(f.URL)
+		if source == "" {
 			return fail("Paste a supported public conversation link.")
 		}
-		b, e := inspect(r, f.URL, "preview")
+		b, e := inspect(r, source, "preview")
 		if e != nil {
 			if e == busyReader {
 				return fail("All readers are busy. Try again shortly.")
 			}
-			if providerName(f.URL) == "Claude" {
+			if providerName(source) == "Claude" {
 				return fail("Hense couldn’t read this Claude chat while signed out. A verification screen may be blocking the preview.")
 			}
 			return fail("Could not verify this chat. Check that the link opens while signed out and try again.")
@@ -179,9 +180,10 @@ func Write(r *web.Request) *web.Response {
 			}
 			delete(allowed, m)
 		}
-		var source string
+		source := publicSource(f.URL)
+		var original string
 		var messages []byte
-		if d.QueryRowContext(r, "SELECT url,messages FROM previews WHERE owner=$1 AND id::text=$2 AND created>now()-interval '30 minutes'", a.ID, f.Preview).Scan(&source, &messages) != nil || source != f.URL {
+		if source == "" || d.QueryRowContext(r, "SELECT url,messages FROM previews WHERE owner=$1 AND id::text=$2 AND created>now()-interval '30 minutes'", a.ID, f.Preview).Scan(&original, &messages) != nil || original != f.URL {
 			return web.JSON(M{"error": "Check the conversation again before publishing.", "expired": true}).WithStatus(422)
 		}
 		if f.Media != "" && !owns(r, a.ID, f.Media, false) {
@@ -293,9 +295,9 @@ func savePost(r context.Context, account *Account, source string, messages []byt
 		} else if err != sql.ErrNoRows {
 			return err
 		}
-		err := tx.QueryRowContext(ctx, `INSERT INTO posts(owner,source_url,description,preview,models,media_id,alt)
- SELECT identity,$2,$3,$4,$5,$6,$7 FROM users WHERE identity=$1
- ON CONFLICT(owner,source_url) DO NOTHING RETURNING id`, owner, source, strings.TrimSpace(f.Description), string(messages), string(models), f.Media, f.Alt).Scan(&id)
+		err := tx.QueryRowContext(ctx, `INSERT INTO posts(owner,source_url,description,preview,models,media_id,alt,original_url)
+ SELECT identity,$2,$3,$4,$5,$6,$7,NULLIF($8,$2) FROM users WHERE identity=$1
+ ON CONFLICT(owner,source_url) DO NOTHING RETURNING id`, owner, source, strings.TrimSpace(f.Description), string(messages), string(models), f.Media, f.Alt, f.URL).Scan(&id)
 		if err == sql.ErrNoRows {
 			existing = true
 			return lookup()

@@ -1,0 +1,1 @@
+[?&#;/]([^=?&#;/]*(token|secret|password|passwd|passcode|invite|invitation|credential|signature|session|(api|private|share|access|client|secret|auth|public|encryption)[_-]?key|authorization|jwt|bearer)[^=?&#;/]*|auth|access|key|sig|code|pwd|otp|redirect(_uri|_url)?|return_url|next)\s*(=|[&#;]|$)

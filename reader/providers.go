@@ -3,6 +3,7 @@ package reader
 import (
 	_ "embed"
 	"encoding/json"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -47,4 +48,29 @@ func providerSearch(query string) string {
 		}
 	}
 	return ""
+}
+
+//go:embed private-params.txt
+var privateParams string
+
+var privateParam = regexp.MustCompile("(?i)" + strings.TrimSpace(privateParams))
+
+// Only the public path goes to the inspector. Preserve the submitted bytes for the member redirect.
+func publicSource(link string) string {
+	if len(link) > 4096 || strings.ContainsAny(link, " \t\n\r") {
+		return ""
+	}
+	base := link
+	if i := strings.IndexAny(link, "?#"); i >= 0 {
+		base = link[:i]
+	}
+	suffix, err := url.QueryUnescape(link[len(base):])
+	if err != nil || privateParam.MatchString(suffix) {
+		return ""
+	}
+	base = strings.TrimSuffix(base, "/")
+	if providerName(base) == "" {
+		return ""
+	}
+	return base
 }

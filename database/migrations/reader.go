@@ -127,3 +127,8 @@ func publicProfiles(ctx context.Context) error {
 	_, e := db.From(ctx).ExecContext(ctx, "ALTER TABLE users ADD COLUMN profile_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid()")
 	return e
 }
+
+func originalURL(ctx context.Context) error {
+	_, err := db.From(ctx).ExecContext(ctx, "ALTER TABLE posts ADD COLUMN original_url text")
+	return err
+}

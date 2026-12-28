@@ -21,7 +21,7 @@ function sql(input) {
     ).trim();
 }
 const id = sql(`BEGIN; INSERT INTO sources(url) VALUES ('${url}');
-INSERT INTO posts(handle,source_url,description,preview) VALUES ('test','${url}','Preserved description','[{"role":"user","text":"${marker}"}]') RETURNING id; COMMIT;`);
+INSERT INTO posts(handle,source_url,original_url,description,preview) VALUES ('test','${url}','${url}?view=privateMarker#step-2','Preserved description','[{"role":"user","text":"${marker}"}]') RETURNING id; COMMIT;`);
 try {
     for (const visible of [true, false, true]) {
         sql(`UPDATE sources SET available=${visible} WHERE url='${url}'`);
@@ -29,6 +29,7 @@ try {
         assert.ok(html.includes('Preserved description'));
         assert.equal(html.includes(marker), visible);
         assert.equal(html.includes(url), false);
+        assert.ok(!html.includes('privateMarker'));
         assert.equal(html.includes('View full chat'), visible);
         const direct = await fetch(base + '/original/' + id, { redirect: 'manual' });
         assert.equal(direct.status, 401);

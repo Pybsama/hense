@@ -186,9 +186,9 @@ func Original(r *web.Request) *web.Response {
 	if me == nil {
 		return web.Abort(401)
 	}
-	var dest string
-	err := db.From(r).QueryRowContext(r, `SELECT s.url FROM visible_posts($1) p JOIN sources s ON s.url=p.source_url WHERE p.id::text=$2 AND s.available`, me.ID, r.PathValue("id")).Scan(&dest)
-	if err != nil || providerName(dest) == "" {
+	var dest, source string
+	err := db.From(r).QueryRowContext(r, `SELECT coalesce(p.original_url,s.url),s.url FROM visible_posts($1) p JOIN sources s ON s.url=p.source_url WHERE p.id::text=$2 AND s.available`, me.ID, r.PathValue("id")).Scan(&dest, &source)
+	if clean := publicSource(dest); err != nil || clean == "" || clean != publicSource(source) {
 		return web.Abort(404)
 	}
 	return web.Redirect(dest).WithHeader("Cache-Control", "private, no-store").WithHeader("Referrer-Policy", "no-referrer")

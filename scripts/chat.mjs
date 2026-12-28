@@ -210,7 +210,7 @@ export async function readChatGPT(page, url, read) {
 // The local operator command goes through the same sandbox and access checks as posts.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const [mode, url, description = ''] = process.argv.slice(2);
-    if (!isShare(url) || !['import', 'check'].includes(mode)) throw Error('Use import or check and a valid share link');
+    if (!url || !['import', 'check'].includes(mode)) throw Error('Use import or check and a valid share link');
     execFileSync('docker', ['compose', 'exec', '-T', 'web', './app', 'local-share', mode, url, description], {
         stdio: 'inherit',
     });

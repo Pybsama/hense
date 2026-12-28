@@ -30,6 +30,8 @@ Hover or focus an author to see their profile card, or tap on mobile. Click Repl
 
 ## Providers
 
+For supported shares, Hense checks the public path without query parameters or fragments. The full link stays on the post for signed-in readers. Extra parameters do not create a second post for the same author. Known credential, invitation and redirect parameters are rejected. Only share URLs intended for public use.
+
 Hense verifies links signed out and requires a conversation. It never accepts a title or a successful HTTP status as proof. It saves up to four text messages on publication. Apps and other interactive content remain at the source.
 
 - ChatGPT, Claude, Codex, Gemini, Grok, Perplexity and v0 have been checked with live public examples. Access can vary by provider, region and page layout.

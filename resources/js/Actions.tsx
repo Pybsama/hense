@@ -1,6 +1,6 @@
 import { CharacterCounter, postLimit } from './CharacterCounter';
 import { ModelTags } from './ModelTags';
-import { identify, normalize, linkIssue } from './Providers';
+import { identify, linkIssue } from './Providers';
 import { Icon } from './Icon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
@@ -81,7 +81,7 @@ export function Tools({
         if (step !== 'post' || !draftKey) return;
         try {
             if (dirty)
-                sessionStorage.setItem(storageKey, JSON.stringify({ url, description, tags, preview, media, alt }));
+                sessionStorage.setItem(storageKey, JSON.stringify({ url: linkIssue(url) ? '' : url, description, tags, preview, media, alt }));
             else sessionStorage.removeItem(storageKey);
             storedOk(true);
         } catch {
@@ -294,7 +294,7 @@ export function Tools({
         };
     }, [url, step, retry, expired, editing, preview]);
     function update(value: string) {
-        const normalized = normalize(value);
+        const normalized = value.trim();
         if (normalized !== url) choose([]);
         link(normalized);
         show(null);

@@ -45,3 +45,32 @@ func TestModelTags(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicSource(t *testing.T) {
+	for _, base := range []string{
+		"https://chatgpt.com/share/12345678-1234-1234-1234-123456789abc",
+		"https://chatgpt.com/s/cx_0123456789abcdef0123456789abcdef",
+		"https://claude.ai/share/12345678-1234-1234-1234-123456789abc",
+		"https://share.gemini.google/QAtest123",
+		"https://gemini.google.com/share/abcdef123456",
+		"https://g.co/gemini/share/abc123",
+		"https://grok.com/share/abc123456789",
+		"https://www.perplexity.ai/search/12345678-1234-1234-1234-123456789abc",
+		"https://v0.dev/chat/hello-world",
+		"https://cursor.com/s/abc123",
+		"https://lovable.dev/projects/12345678-1234-1234-1234-123456789abc",
+		"https://replit.com/@test/project",
+		"https://bolt.new/~/abc123",
+	} {
+		for _, suffix := range []string{"", "?no_universal_links=1", "/?lang=en&view=a%2Bb&view=2#turn-3", "#turn-5"} {
+			if got := publicSource(base + suffix); got != base {
+				t.Errorf("%s became %q", base+suffix, got)
+			}
+		}
+		for _, suffix := range []string{"?token=x", "?lang=en&ACCESS_%54oken=x", "#secret=1", "?apiKey=x", "?inviteCode=x", "?auth=x", "?session_id=x", "?sig=x", "?key=x", "?redirect=https%3A%2F%2Fexample.org", "?view=%zz", "?foo=a\r\nLocation:x", "/extra?view=1"} {
+			if publicSource(base+suffix) != "" {
+				t.Errorf("accepted %s", base+suffix)
+			}
+		}
+	}
+}
