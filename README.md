@@ -93,3 +93,12 @@ The database tests create and drop a separate schema on localhost. They cover co
 ## Scope
 
 Local development only. Mailpit, local storage and localhost passkeys are for testing. Production still needs HTTPS on hense.social, real email delivery, Hetzner storage, backups, restore and rollback checks, provider permission review and validation of the deployment limits. Claude is required for MVP. Cursor, Lovable, Replit and Bolt still need confirmed public transcripts.
+
+## Production
+
+A push to main triggers the Production workflow. GitHub Actions uses a dedicated SSH key with a forced command. The server checks that the requested commit matches main, builds a fresh release, runs TypeScript, browser parser and Go checks, and starts the Docker services. GitHub has no database, email or application keys. The workflow can also be run manually on main.
+
+- The VPS has a public clone in `/opt/hense`. Its private `.env` supplies APP_KEY, DB_PASSWORD and RESEND_API_KEY. Keep these out of Git. The sender is hello@hense.social.
+- The server copy of `deploy/release` is installed as `/usr/local/sbin/hense-release`. Install changes to this trusted entry point separately as an administrator. The Actions public key is restricted to that command. Configure HENSE_HOST as a repository variable and HENSE_KNOWN_HOSTS and HENSE_DEPLOY_KEY as Actions secrets.
+- Caddy terminates HTTPS. Compose combines compose.yaml and compose.production.yaml with project name hense. Mailpit is excluded. Postgres uses a named volume. Uploaded files persist under `/opt/hense-data/storage/uploads` on the VPS. Back up the database, uploads and private environment separately.
+- Check `/opt/hense-current` for the live release and `docker ps` for container status. A failed app health check attempts to restart the preceding release. This does not undo migrations. Keep schema changes backward compatible. Revert a bad commit on main to redeploy.

@@ -23,14 +23,17 @@ docker run --rm -v "$release:/src" -w /src -v /opt/gomod:/go/pkg/mod -v /opt/goc
 compose() {
   docker compose -p hense --env-file /opt/hense/.env -f compose.yaml -f compose.production.yaml "$@"
 }
+caddy validate --config deploy/Caddyfile --adapter caddyfile
 compose build web
 compose up -d --wait db
+git -C /opt/hense fetch -q origin main
+[[ $(git -C /opt/hense rev-parse FETCH_HEAD) == "$sha" ]] || { echo "Newer commit queued"; exit 1; }
 previous=$(readlink /opt/hense-current || true)
 activate() {
   compose up -d --no-build --force-recreate --no-deps outbound media ssr inspector web || return 1
   for i in {1..45}; do
     if curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/up >/dev/null 2>&1 &&
-       curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/ | grep -q 'build/assets'; then
+       curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/ | grep -F 'build/assets' >/dev/null; then
       return 0
     fi
     sleep 2
@@ -45,6 +48,7 @@ fi
 ln -sfn "$release" /opt/hense-current
 install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
 systemctl reload caddy
+curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 10 --resolve hense.social:443:127.0.0.1 https://hense.social/up >/dev/null
 echo "Deployed $sha"
 for old in /opt/releases/*; do
   [[ "$old" == "$release" || "$old" == "$previous" ]] && continue
