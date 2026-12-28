@@ -200,7 +200,7 @@ func Auth(r *web.Request) *web.Response {
 		if q, _ := result.RowsAffected(); q == 0 {
 			return fail("Please wait 30 seconds before requesting another code.")
 		}
-		if e = deliver(r, email, "Verify your Hense email", "Your Hense code is "+code+". It expires in 10 minutes."); e != nil {
+		if e = deliver(r, email, verificationEmail(req.Purpose, code)); e != nil {
 			return fail("We couldn’t send the email. Try again later.")
 		}
 		return web.JSON(M{})
@@ -308,7 +308,7 @@ func Auth(r *web.Request) *web.Response {
 				return problem(e)
 			}
 			if c.Purpose == "recover" {
-				if e := deliver(r, c.Email, "Your Hense passkeys changed", "Account recovery completed. Your previous passkeys and sessions have been disabled."); e != nil {
+				if e := deliver(r, c.Email, passkeyNotice()); e != nil {
 					log.Print("Could not deliver recovery notice")
 				}
 			}

@@ -1,3 +1,4 @@
+import { CharacterCounter, postLimit } from './CharacterCounter';
 import { ModelTags } from './ModelTags';
 import { identify, normalize, linkIssue } from './Providers';
 import { Icon } from './Icon';
@@ -576,11 +577,12 @@ export function Tools({
                     aria-label="Description"
                     rows={2}
                     className="composebox"
-                    maxLength={2000}
+                    maxLength={postLimit}
                     placeholder="What did you ask AI to do today?"
                     value={description}
                     onChange={(e) => describe(e.target.value)}
                 />
+                <CharacterCounter value={description} limit={postLimit} />
                 {preview ? (
                     <>
                         <div className="between">

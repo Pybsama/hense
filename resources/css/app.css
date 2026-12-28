@@ -2201,3 +2201,26 @@ dialog .danger {
         display: none;
     }
 }
+
+.characterCounter {
+    flex: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.composebox + .characterCounter {
+    display: block;
+    text-align: right;
+    margin-top: -8px;
+}
+.characterCounter[data-full='true'] {
+    color: #ffaba9;
+}
+.counterLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}

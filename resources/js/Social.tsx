@@ -1,3 +1,4 @@
+import { CharacterCounter, replyLimit } from './CharacterCounter';
 import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { Link, usePage, router, useRemember } from '@inertiajs/react';
 import { Avatar, type Profile } from './Actions';
@@ -395,7 +396,7 @@ export function Discussion({ post, close, total }: { post: Post; close?: () => v
                         aria-label={hint}
                         placeholder={hint}
                         autoFocus={!!c}
-                        maxLength={1600}
+                        maxLength={replyLimit}
                         disabled={busy}
                         value={drafts[id]?.text || ''}
                         onChange={(e) => {
@@ -410,6 +411,7 @@ export function Discussion({ post, close, total }: { post: Post; close?: () => v
                             save(next, target);
                         }}
                     />
+                    <CharacterCounter value={drafts[id]?.text || ''} limit={replyLimit} />
                     <button aria-label="Send reply" className="round" disabled={busy || !drafts[id]?.text.trim()}>
                         <Icon name="send" />
                     </button>
