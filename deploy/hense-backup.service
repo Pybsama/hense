@@ -1,0 +1,14 @@
+[Unit]
+Description=Hense encrypted PostgreSQL backup
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=6h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hense-backup
+TimeoutStartSec=2h
+Restart=on-failure
+RestartSec=15min

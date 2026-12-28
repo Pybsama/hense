@@ -1,0 +1,27 @@
+#!/bin/bash
+# Restore into an isolated, disposable PostgreSQL instance without a network.
+set -euo pipefail
+umask 077
+tmp=$(mktemp -d)
+container=
+cleanup(){
+  if [[ -n "$container" ]]; then docker rm -fv "$container" >/dev/null; fi
+  rm -r -- "$tmp"
+}
+trap cleanup EXIT
+export RESTIC_PASSWORD_FILE=/etc/hense/restic-password
+if [[ ${1:-} == --local ]]; then
+  export RESTIC_REPOSITORY=/var/backups/hense/local
+  shift
+else
+  source /etc/hense/restic.env
+fi
+restic restore "${1:-latest}" --host hense-production --tag postgres --target "$tmp"
+file="$tmp/database.dump"
+container=$(docker run --network none -d -e POSTGRES_USER=hense -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine)
+for i in {1..60}; do
+  if docker exec "$container" pg_isready -h 127.0.0.1 -U hense >/dev/null; then break; fi
+  sleep 1
+done
+docker exec -i "$container" pg_restore --exit-on-error --single-transaction -U hense -d hense < "$file"
+docker exec "$container" psql -U hense -v ON_ERROR_STOP=1 -c 'SELECT count(*) AS restored_tables FROM pg_tables WHERE schemaname=current_schema(); SELECT id FROM posts LIMIT 0; SELECT id FROM media LIMIT 0; SELECT identity FROM users LIMIT 0;'

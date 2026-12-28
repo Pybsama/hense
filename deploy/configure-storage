@@ -1,0 +1,42 @@
+#!/bin/bash
+# Supply the access key and secret on two lines over SSH stdin. Never enable tracing.
+set -euo pipefail
+umask 077
+read -r access
+read -r secret
+[[ $access =~ ^[[:alnum:]]{12,64}$ && $secret =~ ^[[:alnum:]/+=_-]{20,128}$ ]] || exit 2
+cd /etc/hense
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+cat > "$tmp/rclone.conf" <<CONFIG
+[hetzner]
+type = s3
+provider = Other
+access_key_id = $access
+secret_access_key = $secret
+endpoint = https://nbg1.your-objectstorage.com
+region = nbg1
+force_path_style = true
+no_check_bucket = true
+CONFIG
+cat > "$tmp/restic.env" <<CONFIG
+export AWS_ACCESS_KEY_ID='$access'
+export AWS_SECRET_ACCESS_KEY='$secret'
+export AWS_DEFAULT_REGION=nbg1
+export RESTIC_REPOSITORY=s3:https://nbg1.your-objectstorage.com/hense-production-media/database
+export RESTIC_PASSWORD_FILE=/etc/hense/restic-password
+CONFIG
+source "$tmp/restic.env"
+remote=hetzner:hense-production-media
+export RCLONE_CONFIG="$tmp/rclone.conf"
+probe="$remote/media/$(cat /proc/sys/kernel/random/uuid).jpg"
+head -c 1024 /dev/urandom > "$tmp/sample"
+rclone copyto "$tmp/sample" "$probe"
+rclone cat "$probe" | cmp "$tmp/sample" -
+rclone deletefile "$probe"
+if ! restic cat config >/dev/null 2>&1; then
+  restic init
+fi
+restic snapshots >/dev/null
+install -m 600 "$tmp/restic.env" restic.env
+install -m 600 "$tmp/rclone.conf" rclone.conf

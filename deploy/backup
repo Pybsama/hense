@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+exec 9>/run/hense.lock
+flock -w 1800 9
+cd /var/backups/hense
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+docker exec hense-db-1 pg_dump -U hense -d hense --format=custom > "$tmp/database.dump"
+docker exec -i hense-db-1 pg_restore --list < "$tmp/database.dump" > "$tmp/contents"
+grep -q 'TABLE DATA public users ' "$tmp/contents"
+export RESTIC_PASSWORD_FILE=/etc/hense/restic-password
+save(){
+  restic backup --stdin --stdin-filename database.dump --host hense-production --tag postgres < "$tmp/database.dump"
+  restic forget --host hense-production --tag postgres "$@" --prune
+  restic check
+}
+export RESTIC_REPOSITORY=/var/backups/hense/local
+save --keep-daily 7
+if [[ -s /etc/hense/restic.env ]]; then
+  source /etc/hense/restic.env
+  save --keep-daily 14 --keep-weekly 8 --keep-monthly 6
+fi

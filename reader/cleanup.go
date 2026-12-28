@@ -3,8 +3,6 @@ package reader
 import (
 	"context"
 	"database/sql"
-	"os"
-	"path/filepath"
 	"regexp"
 
 	"go.laravel.com/db"
@@ -52,7 +50,7 @@ func cleanup(ctx context.Context) error {
 			return e
 		}
 		if uploadName.MatchString(name) {
-			if e := os.Remove(filepath.Join("storage/uploads", name)); e != nil && !os.IsNotExist(e) {
+			if e := removeMedia(ctx, name); e != nil {
 				last = e
 			} else if _, err := d.ExecContext(ctx, "DELETE FROM discarded_files WHERE name=$1", name); err != nil {
 				last = err

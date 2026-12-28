@@ -20,12 +20,19 @@ docker run --rm -v "$release:/src" -w /src -v /opt/gomod:/go/pkg/mod -v /opt/goc
   go test ./...
   go build -o .local/app .
   go build -o .local/media ./cmd/media'
+extra=()
+services=(db)
+if [[ -f /etc/hense/storage-enabled ]]; then
+  test -s /etc/hense/rclone.conf
+  extra=(-f compose.storage.yaml)
+  services+=(objects)
+fi
 compose() {
-  docker compose -p hense --env-file /opt/hense/.env -f compose.yaml -f compose.production.yaml "$@"
+  docker compose -p hense --env-file /opt/hense/.env -f compose.yaml -f compose.production.yaml "${extra[@]}" "$@"
 }
 caddy validate --config deploy/Caddyfile --adapter caddyfile
 compose build web
-compose up -d --wait db
+compose up -d --wait --wait-timeout 120 "${services[@]}"
 git -C /opt/hense fetch -q origin main
 [[ $(git -C /opt/hense rev-parse FETCH_HEAD) == "$sha" ]] || { echo "Newer commit queued"; exit 1; }
 previous=$(readlink /opt/hense-current || true)

@@ -1,0 +1,27 @@
+services:
+  objects:
+    image: rclone/rclone@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
+    command: ["serve", "webdav", "hetzner:hense-production-media/media", "--config", "/private/rclone.conf", "--addr", ":8081", "--vfs-cache-mode", "off", "--dir-cache-time", "30s", "--s3-no-check-bucket"]
+    volumes:
+      - /etc/hense/rclone.conf:/private/rclone.conf:ro
+    networks: [objects, object_egress]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "nc -w 2 127.0.0.1 8081 </dev/null"]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+  web:
+    networks: [objects]
+    environment:
+      MEDIA_GATEWAY: http://objects:8081
+
+networks:
+  objects: {internal: true}
+  object_egress: {}

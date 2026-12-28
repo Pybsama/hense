@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -234,7 +233,7 @@ func Media(r *web.Request) *web.Response {
 	if db.From(r).QueryRowContext(r, `SELECT ext FROM media WHERE id::text=$1 AND (owner::text=$2 OR EXISTS(SELECT FROM visible_posts(nullif($2,'')::uuid) WHERE media_id=$1) OR EXISTS(SELECT FROM users WHERE avatar=$1 AND NOT suspended AND NOT EXISTS(SELECT FROM blocks WHERE member=nullif($2,'')::uuid AND target=identity)))`, id, owner).Scan(&ext) != nil {
 		return web.Abort(404)
 	}
-	return web.File("storage/uploads/"+id+"."+ext).WithHeader("Cache-Control", "private, no-store").WithHeader("X-Content-Type-Options", "nosniff")
+	return readMedia(r, id+"."+ext, r.Method, r.Header.Get("Range")).WithHeader("Cache-Control", "private, no-store").WithHeader("X-Content-Type-Options", "nosniff")
 }
 func Upload(r *web.Request) *web.Response {
 	a := current(r)
@@ -259,18 +258,12 @@ func Upload(r *web.Request) *web.Response {
 	if res.StatusCode != 200 || !uploadName.MatchString(id+"."+ext) || res.ContentLength <= 0 || res.ContentLength > 50<<20 {
 		return fail("Upload failed. Try again.")
 	}
-	base := "storage/uploads/" + id + "."
-	out, e := os.Create(base + ext)
-	if e != nil {
-		return problem(e)
-	}
-	n, e := io.CopyN(out, res.Body, res.ContentLength)
-	if err := out.Close(); err != nil || e != nil || n != res.ContentLength {
-		os.Remove(base + ext)
+	name := id + "." + ext
+	if e = storeMedia(r, name, res.Body, res.ContentLength); e != nil {
 		return fail("Upload incomplete. Try again.")
 	}
 	if _, e = db.From(r).ExecContext(r, "INSERT INTO media(id,owner,ext) VALUES($1,$2,$3)", id, a.ID, ext); e != nil {
-		os.Remove(base + ext)
+		removeMedia(context.WithoutCancel(r), name)
 		return problem(e)
 	}
 	return web.JSON(M{"id": id, "video": ext != "jpg"})
