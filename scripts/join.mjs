@@ -47,6 +47,81 @@ async function checkCounter(field, limit, shot) {
     await field.fill('');
     assert.equal(await counter.count(), 0);
 }
+async function checkPasskeyChanges() {
+    // Age only this temporary account's local session. Don't wait ten minutes in CI.
+    function expire() {
+        const updated = execFileSync(
+            'docker',
+            ['compose', 'exec', '-T', 'db', 'psql', '-XAtq', '-U', 'hense', '-v', 'ON_ERROR_STOP=1'],
+            {
+                encoding: 'utf8',
+                input: `UPDATE sessions SET payload=jsonb_set(payload::jsonb,'{data,verified}','"2000-01-01T00:00:00Z"')::text
+                    WHERE payload::jsonb->'data'->>'member'=(SELECT revision::text FROM users WHERE email='${email}') RETURNING 1;`,
+            },
+        );
+        assert.equal(updated.trim(), '1');
+    }
+    const request = (action, data = {}) => p.evaluate(async ({action, data}) => {
+        const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
+        const response = await fetch('/auth/' + action, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(data),
+        });
+        return { status: response.status, data: await response.json() };
+    }, {action, data});
+
+    await click('My profile');
+    await click('Edit profile');
+    await p.getByText('Manage passkeys').click();
+    await p.getByText('Passkey 1', {exact:false}).first().waitFor();
+    await input('Display name', 'Unsaved name');
+    assert.ok((await request('additional')).data.publicKey);
+    expire();
+    const options = (await request('additional')).data.reverify.publicKey;
+    assert.equal(options.userVerification, 'required');
+    assert.equal(options.allowCredentials.length, 1);
+    assert.equal((await request('reverify', {credential:{}})).status, 422);
+    assert.ok((await request('additional')).data.reverify);
+
+    await p.evaluate(() => {
+        const credentials = navigator.credentials;
+        credentials.get = async () => {
+            delete credentials.get;
+            throw new DOMException('Cancelled', 'NotAllowedError');
+        };
+    });
+    await click('Add a passkey');
+    await p.getByText(/Passkey cancelled/).waitFor();
+    assert.equal((await request('keys')).data.length, 1);
+
+    // Authenticate with the first device, then select another for creation.
+    let verified = 0;
+    p.on('response', r => { if (r.url().endsWith('/auth/reverify') && r.ok()) verified++; });
+    await p.route('**/auth/reverify', async route => {
+        await c.send('WebAuthn.removeVirtualAuthenticator', first);
+        await add();
+        await route.continue();
+    }, {times:1});
+    await click('Add a passkey');
+    await p.getByText('Passkey 2', {exact:false}).waitFor();
+    assert.equal(verified, 1);
+    assert.ok((await request('additional')).data.publicKey);
+    expire();
+    p.once('dialog', d => d.accept());
+    await p.getByText('Remove key').first().click();
+    await p.getByText('Remove key').first().waitFor({state:'detached'});
+    assert.equal(verified, 2);
+    const keys = (await request('keys')).data;
+    assert.equal(keys.length, 1);
+    assert.equal((await request('remove', {key:keys[0].id})).status, 422);
+    assert.equal(await p.getByLabel('Display name').inputValue(), 'Unsaved name');
+    await click('Sign out');
+    await click('Sign in');
+    await click('Sign in with a passkey');
+    await p.locator('.rail').getByText('@' + handle).waitFor();
+    console.log('Inline verification, cancellation, add, remove, last-key protection and sign-in passed');
+}
 async function verify() {
     await input('Email address', email);
     await click('Send code');
@@ -82,6 +157,7 @@ try {
     await click('New post');
     await checkCounter(p.getByLabel('Description'), 2000, 'post');
     await p.keyboard.press('Escape');
+    await checkPasskeyChanges();
     await reviewUI(p, handle);
 } catch (e) {
     console.error(e.stack.slice(0, 550));

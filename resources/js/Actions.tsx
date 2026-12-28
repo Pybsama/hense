@@ -161,6 +161,22 @@ export function Tools({
         if (screen === 'post') sessionStorage.setItem('hense.compose', 'yes');
         location.reload();
     }
+    async function changePasskey(action: 'additional' | 'remove', key?: string) {
+        const path = 'auth/' + action;
+        const result = await api(path, { key });
+        if (!result.reverify) return result;
+
+        status('Verify with an existing passkey…');
+        const credential = await navigator.credentials.get({
+            publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(result.reverify.publicKey),
+        });
+        if (!credential) throw Error('Verification cancelled.');
+        await api('auth/reverify', { credential: (credential as PublicKeyCredential).toJSON() });
+        status(action === 'remove' ? 'Removing…' : 'Waiting for your new passkey…');
+        const retry = await api(path, { key });
+        if (retry.reverify) throw Error('Verification expired. Try again.');
+        return retry;
+    }
     function pass(register: boolean) {
         run('Waiting for your passkey…', async () => {
             if (!window.PublicKeyCredential || !PublicKeyCredential.parseCreationOptionsFromJSON)
@@ -505,7 +521,7 @@ export function Tools({
                                                     )
                                                 )
                                                     run('Removing…', async () => {
-                                                        await api('auth/remove', { key: key.id });
+                                                        await changePasskey('remove', key.id);
                                                         listKeys(await api('auth/keys'));
                                                     });
                                             }}
@@ -520,7 +536,7 @@ export function Tools({
                                 className="soft"
                                 onClick={() =>
                                     run('Waiting for your new passkey…', async () => {
-                                        const options = await api('auth/additional');
+                                        const options = await changePasskey('additional');
                                         const key = await navigator.credentials.create({
                                             publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
                                                 options.publicKey,
@@ -530,7 +546,7 @@ export function Tools({
                                         await api('auth/register', {
                                             credential: (key as PublicKeyCredential).toJSON(),
                                         });
-                                        location.reload();
+                                        listKeys(await api('auth/keys'));
                                     })
                                 }
                             >

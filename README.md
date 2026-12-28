@@ -12,7 +12,7 @@ Open [Hense](http://localhost:8097) in a recent browser with passkey support. Us
 ## Try it
 
 1. Choose Join Hense or New post. Use an address such as reader@example.test. All email is captured in [Mailpit](http://localhost:8027). Anyone with access to this local inbox can see the codes. Never use it for production.
-2. Enter the code, create a passkey, then choose a handle and name. To edit your avatar, bio or passkeys, open your profile and select Edit profile. Key changes require a recent login. Add a backup with a different authenticator. Recovery replaces all existing keys and invalidates other sessions.
+2. Enter the code, create a passkey, then choose a handle and name. To edit your avatar, bio or passkeys, open your profile and select Edit profile. After ten minutes, adding or removing a passkey prompts you to verify an existing passkey without signing out. Removing a key still signs out other sessions. Add a backup with a different authenticator. Recovery replaces all existing keys and invalidates other sessions.
 3. Paste a public conversation link in New post. Hense checks the link automatically after you stop typing for 450 ms. Review the preview and optionally add text, model tags and one attachment. The local inspector reads the first four text messages at most. It checks access again at publication. Signed-in members can open the original from the post. Reusing the same link under one account opens its existing post.
 4. JPG and PNG files are limited to 10 MiB and 24 megapixels. MP4 and WebM files are limited to 50 MiB. FFmpeg rewrites the video container without transcoding. Choose a browser-compatible codec. Uploads stay in storage/uploads. Author deletion removes the post and stops public access to its attachment.
 

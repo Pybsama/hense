@@ -95,9 +95,7 @@ try {
     await click('Rename');
     await p.getByText('Work laptop', { exact: false }).first().waitFor();
     await click('Add a passkey');
-    await p.locator('dialog').waitFor({ state: 'detached' });
-    await click('Edit profile');
-    await p.getByText('Manage passkeys').click();
+    await p.getByText('Passkey 2', { exact: false }).waitFor();
     p.once('dialog', (d) => d.accept());
     await p.getByText('Remove key').first().click();
     await p.getByText('Remove key').first().waitFor({ state: 'detached' });

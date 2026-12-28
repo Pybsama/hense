@@ -27,22 +27,22 @@ import (
 
 type M = map[string]any
 type Account struct {
-	PublicID  string        `json:"publicId,omitempty"`
-	Moderator bool          `json:"moderator,omitempty"`
-	ID        string        `json:"-"`
-	Revision  string        `json:"-"`
-	Handle    string        `json:"handle"`
-	Name      string        `json:"name"`
-	Bio       string        `json:"bio"`
-	Avatar    string        `json:"avatar"`
-	Email     string        `json:"-"`
-	Key       wa.Credential `json:"-"`
+	PublicID  string          `json:"publicId,omitempty"`
+	Moderator bool            `json:"moderator,omitempty"`
+	ID        string          `json:"-"`
+	Revision  string          `json:"-"`
+	Handle    string          `json:"handle"`
+	Name      string          `json:"name"`
+	Bio       string          `json:"bio"`
+	Avatar    string          `json:"avatar"`
+	Email     string          `json:"-"`
+	Keys      []wa.Credential `json:"-"`
 }
 
 func (a Account) WebAuthnID() []byte                   { return []byte(a.ID) }
 func (a Account) WebAuthnName() string                 { return a.Email }
 func (a Account) WebAuthnDisplayName() string          { return a.Email }
-func (a Account) WebAuthnCredentials() []wa.Credential { return []wa.Credential{a.Key} }
+func (a Account) WebAuthnCredentials() []wa.Credential { return a.Keys }
 func fail(msg string) *web.Response                    { return web.JSON(M{"error": msg}).WithStatus(422) }
 func problem(e error) *web.Response {
 	log.Printf("operation failed: %T", e)
@@ -68,6 +68,13 @@ func codeHash(email, code string) string {
 type enrollment struct {
 	Email, ID, Purpose, Revision string
 	Data                         wa.SessionData
+}
+
+func recentlyVerified(r *web.Request) bool {
+	stamp, _ := r.Session().Get("verified").(string)
+	at, err := time.Parse(time.RFC3339, stamp)
+	age := time.Since(at)
+	return err == nil && age >= 0 && age < 10*time.Minute
 }
 
 func Auth(r *web.Request) *web.Response {
@@ -99,8 +106,19 @@ func Auth(r *web.Request) *web.Response {
 		}
 		return web.JSON(options)
 	}
+	consume := func(c *enrollment) bool {
+		var raw []byte
+		return d.QueryRowContext(r, "DELETE FROM challenges WHERE session_id=$1 AND purpose=$2 AND expires>now() RETURNING payload", sid, action).Scan(&raw) == nil && json.Unmarshal(raw, c) == nil
+	}
+	updateKey := func(key *wa.Credential, account string) error {
+		b, err := json.Marshal(key)
+		if err != nil {
+			return err
+		}
+		return d.QueryRowContext(r, "UPDATE passkeys SET credential=$1 WHERE id=$2 AND account=$3 RETURNING id", string(b), base64.RawURLEncoding.EncodeToString(key.ID), account).Scan(new(string))
+	}
 	switch action {
-	case "keys", "additional", "remove", "label":
+	case "keys", "additional", "remove", "label", "reverify":
 		a := current(r)
 		if a == nil {
 			return web.Abort(401)
@@ -119,14 +137,8 @@ func Auth(r *web.Request) *web.Response {
 			}
 			return web.JSON(M{})
 		}
-		if action != "keys" {
-			stamp, _ := r.Session().Get("verified").(string)
-			at, e := time.Parse(time.RFC3339, stamp)
-			if e != nil || time.Since(at) > 10*time.Minute {
-				return fail("Sign out and sign back in to change passkeys.")
-			}
-		}
-		if action == "remove" {
+		fresh := recentlyVerified(r)
+		if action == "remove" && fresh {
 			var next string
 			err := db.Transaction(r, func(ctx context.Context) error {
 				tx := db.From(ctx)
@@ -162,6 +174,7 @@ func Auth(r *web.Request) *web.Response {
 			if rows.Scan(&a.Email, &id, &added, &label, &raw) != nil || json.Unmarshal(raw, &key) != nil {
 				return fail("Could not read passkeys.")
 			}
+			a.Keys = append(a.Keys, key)
 			keys = append(keys, M{"id": id, "added": added, "label": label})
 			exclusions = append(exclusions, key.Descriptor())
 		}
@@ -170,6 +183,29 @@ func Auth(r *web.Request) *web.Response {
 		}
 		if action == "keys" {
 			return web.JSON(keys)
+		}
+		if action == "reverify" {
+			var c enrollment
+			if !consume(&c) || c.ID != a.ID || c.Revision != a.Revision {
+				return fail("Verification expired. Try again.")
+			}
+			r.Body = io.NopCloser(bytes.NewReader(req.Credential))
+			key, err := w.FinishLogin(*a, c.Data, r.Request)
+			if err != nil || key.Authenticator.CloneWarning {
+				return fail("Use a passkey for this account and try again.")
+			}
+			if err := updateKey(key, a.ID); err != nil {
+				return problem(err)
+			}
+			r.Session().Put("verified", time.Now().UTC().Format(time.RFC3339))
+			return web.JSON(M{})
+		}
+		if !fresh {
+			options, data, err := w.BeginLogin(*a, wa.WithUserVerification(protocol.VerificationRequired))
+			if err != nil {
+				return problem(err)
+			}
+			return save("reverify", enrollment{ID: a.ID, Revision: a.Revision, Data: *data}, M{"reverify": options})
 		}
 		options, data, e := w.BeginRegistration(*a, wa.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired), wa.WithExclusions(exclusions))
 		if e != nil {
@@ -237,9 +273,8 @@ func Auth(r *web.Request) *web.Response {
 		}
 		return save("signin", enrollment{Data: *data}, options)
 	case "signin", "register":
-		var raw []byte
 		var c enrollment
-		if d.QueryRowContext(r, "DELETE FROM challenges WHERE session_id=$1 AND purpose=$2 AND expires>now() RETURNING payload", sid, action).Scan(&raw) != nil || json.Unmarshal(raw, &c) != nil {
+		if !consume(&c) {
 			return fail("This request expired. Please start again.")
 		}
 		r.Body = io.NopCloser(bytes.NewReader(req.Credential))
@@ -248,10 +283,12 @@ func Auth(r *web.Request) *web.Response {
 			lookup := func(key, handle []byte) (wa.User, error) {
 				var a Account
 				var data []byte
+				var credential wa.Credential
 				e := d.QueryRowContext(r, "SELECT identity,revision,email,credential FROM users JOIN passkeys ON account=identity WHERE passkeys.id=$1 AND identity::text=$2 AND NOT suspended", base64.RawURLEncoding.EncodeToString(key), string(handle)).Scan(&a.ID, &a.Revision, &a.Email, &data)
-				if e != nil || json.Unmarshal(data, &a.Key) != nil {
+				if e != nil || json.Unmarshal(data, &credential) != nil {
 					return nil, errors.New("unknown credential")
 				}
+				a.Keys = []wa.Credential{credential}
 				return a, nil
 			}
 			user, key, e := w.FinishPasskeyLogin(lookup, c.Data, r.Request)
@@ -259,8 +296,7 @@ func Auth(r *web.Request) *web.Response {
 				return fail("Could not verify this passkey. Try again or recover your account.")
 			}
 			revision = user.(Account).Revision
-			b, _ := json.Marshal(key)
-			if _, e = d.ExecContext(r, "UPDATE passkeys SET credential=$1 WHERE id=$2", string(b), base64.RawURLEncoding.EncodeToString(key.ID)); e != nil {
+			if e := updateKey(key, user.(Account).ID); e != nil {
 				return problem(e)
 			}
 		} else {
@@ -271,7 +307,7 @@ func Auth(r *web.Request) *web.Response {
 			b, _ := json.Marshal(key)
 			if c.Purpose == "additional" {
 				a := current(r)
-				if a == nil || a.ID != c.ID || a.Revision != c.Revision {
+				if a == nil || a.ID != c.ID || a.Revision != c.Revision || !recentlyVerified(r) {
 					return web.Abort(403)
 				}
 				revision = a.Revision
@@ -306,6 +342,9 @@ func Auth(r *web.Request) *web.Response {
 					return fail("Recovery has expired. Start a new request.")
 				}
 				return problem(e)
+			}
+			if c.Purpose == "additional" {
+				return web.JSON(M{})
 			}
 			if c.Purpose == "recover" {
 				if e := deliver(r, c.Email, passkeyNotice()); e != nil {
