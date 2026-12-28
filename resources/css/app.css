@@ -2224,3 +2224,7 @@ dialog .danger {
     overflow: hidden;
     clip-path: inset(50%);
 }
+a[rel='next'].full {
+    display: block;
+    text-align: center;
+}

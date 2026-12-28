@@ -19,7 +19,12 @@ try {
   p.on("pageerror", (e) => console.error(e.message));
   await p.goto("http://localhost:8097/explore?q=" + marker, { waitUntil: "networkidle" });
   assert.equal(await p.locator("article").count(), 25);
-  await p.getByText("Load more").click();
+  const more = p.getByRole("link", { name: "Load more" });
+  const nextURL = await more.getAttribute("href");
+  assert.ok(nextURL.includes("after=") && nextURL.includes(marker));
+  const nextHTML = await (await p.request.get("http://localhost:8097" + nextURL)).text();
+  assert.equal((nextHTML.match(/<article /g) || []).length, 2);
+  await more.click();
   await p.locator("article").nth(26).waitFor();
   const ids = await p
     .locator("article .permalink")

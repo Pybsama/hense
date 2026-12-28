@@ -112,3 +112,9 @@ The VPS uses restic and systemd. The trusted administrator installs deploy/backu
 At 02:15 UTC the timer creates a PostgreSQL custom-format dump. Encrypted snapshots are retained for seven days locally and 14 daily, eight weekly and six monthly snapshots under database/ in the bucket. This covers PostgreSQL only. Media and environment secrets are separate. Check the latest job with `journalctl -u hense-backup`. Run `systemctl start hense-backup` for an extra backup. Use `hense-verify-restore` for the latest remote snapshot or `hense-verify-restore --local` for the local copy. Both use a temporary isolated database and leave production untouched.
 
 For disaster recovery, source /etc/hense/restic.env as root and run `restic snapshots`, then `restic restore SNAPSHOT_ID --target /path/to/private-directory`. Use pg_restore with --exit-on-error against a new empty PostgreSQL database owned by hense. Verify it before redirecting the app.
+
+### Public links and discovery
+
+The server supplies page titles, canonical URLs, Open Graph and X tags in the initial HTML. Public posts with captions, profiles and the homepage include JSON-LD. Search results and private feeds are marked noindex. The sitemap lists the homepage, Explore, public posts and active profiles, up to 50,000 URLs. Split it into multiple files before reaching that limit.
+
+The /og/ routes render 1200 × 630 PNG images on demand with a 128-entry memory cache. Public post and profile visibility is checked before each lookup. Cards use initials and public captions, never the source URL. The renderer uses DM Sans weights 500 and 680 from public/dm.woff2 (see public/DM-Sans-LICENSE.txt). The embedded PNGs in reader/cards are exports of the public SVGs at 187 px for the logo, 590 px for the Hense icon and 360 px for providers. Bump the version in reader/share.go after changing the template.

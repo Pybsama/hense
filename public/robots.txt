@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /auth/
+Disallow: /write/
+Disallow: /original/
+Disallow: /replies/
+Disallow: /upload
+Disallow: /up
+
+Sitemap: https://hense.social/sitemap.xml

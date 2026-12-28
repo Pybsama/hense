@@ -70,6 +70,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Redirect("/")
 	}
 	if isList(r.URL.Path) {
+		shareHead(r, nil, nil, "")
 		return listPage(r, me)
 	}
 	profileFollowing := false
@@ -164,6 +165,7 @@ func Show(r *web.Request) *web.Response {
 		}
 		_, _ = db.From(r).ExecContext(r, `UPDATE sources SET priority=true WHERE checked_at<now()-interval '1 day' AND NOT priority AND url IN (SELECT source_url FROM posts WHERE id=ANY(string_to_array($1,',')::uuid[]))`, strings.Join(ids, ","))
 	}
+	shareHead(r, profile, posts, tool)
 	var page any = posts
 	if after != "" {
 		page = inertia.Merge(posts)

@@ -3,7 +3,7 @@ import { Activity, Safety, type Entry, Community, Follow, Identity, Like, Discus
 import { Icon } from '../Icon';
 import { Conversation } from '../Conversation';
 import { Avatar, Tools, type Profile } from '../Actions';
-import { Head, Link, router, useRemember, usePage } from '@inertiajs/react';
+import { Link, router, useRemember, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 
 type Message = { role: 'user' | 'assistant'; text: string; attachment: boolean };
@@ -258,11 +258,12 @@ export default function Feed({
 }: Props) {
     const [shortcut, focus] = useState('description');
     const [loading, loadingMore] = useState(false);
+    const nextPage = new URL(path === '/explore' ? exploreUrl(query, tool || '') : path, 'https://hense.social');
+    nextPage.searchParams.set('after', next);
+    const nextHref = nextPage.pathname + nextPage.search;
     function more() {
-        const u = new URL(location.href);
-        u.searchParams.set('after', next);
         router.get(
-            u.pathname + u.search,
+            nextHref,
             {},
             {
                 only: ['posts', 'next'],
@@ -332,18 +333,9 @@ export default function Feed({
         observer.observe(top);
         return () => observer.disconnect();
     }, []);
-    const canonical = 'https://hense.social' + path;
-    const caption = posts[0]?.description || 'See what people are doing with AI on Hense';
     return (
         <Community login={() => open('login')} member={me?.handle || ''} join={() => open(me ? 'edit' : 'join')}>
             <div className="shell">
-                <Head title={title + ' · Hense'}>
-                    {detail && <link rel="canonical" href={canonical} />}
-                    {detail && <meta property="og:url" content={canonical} />}
-                    {detail && <meta property="og:title" content={'@' + posts[0].handle + ' on Hense'} />}
-                    {detail && <meta property="og:description" content={caption.slice(0, 200)} />}
-                    {detail && <meta name="twitter:card" content="summary" />}
-                </Head>
                 <div className="rail">
                     <Link className="brand" href="/">
                         <img className="hLogo" alt="Hense" src="/Hense-A.svg" />
@@ -592,9 +584,19 @@ export default function Feed({
                     ))}
                     {next && (
                         <div className="section">
-                            <button className="soft full" disabled={loading} onClick={more}>
+                            <a
+                                className="soft full"
+                                href={nextHref}
+                                rel="next"
+                                aria-disabled={loading}
+                                onClick={(event) => {
+                                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                                    event.preventDefault();
+                                    if (!loading) more();
+                                }}
+                            >
                                 {loading ? 'Loading…' : 'Load more'}
-                            </button>
+                            </a>
                         </div>
                     )}
                     {!items && !people.length && !posts.length && (

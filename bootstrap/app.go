@@ -16,7 +16,10 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		Routes: laravel.Routes{Health: "/up", Web: func(r *routing.Router, _ *config.Config) {
+		Routes: laravel.Routes{Health: "/up", Bare: func(r *routing.Router, _ *config.Config) {
+			r.Get("/og/{kind}/{file}", reader.ShareImage)
+			r.Get("/sitemap.xml", reader.Sitemap)
+		}, Web: func(r *routing.Router, _ *config.Config) {
 			r.Get("/", reader.Show)
 			r.Get("/following", reader.Show)
 			r.Get("/likes", reader.Show)
