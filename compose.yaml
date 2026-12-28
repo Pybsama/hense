@@ -1,0 +1,99 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hense
+      POSTGRES_DB: hense
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports: ["127.0.0.1:55439:5432"]
+    volumes: [hense-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hense"]
+      interval: 3s
+      retries: 15
+  ssr:
+    image: node:24-alpine
+    user: node
+    working_dir: /srv
+    command: ["node", "bootstrap/ssr/app.js"]
+    volumes:
+      - ./bootstrap/ssr:/srv/bootstrap/ssr:ro
+      - ./package.json:/srv/package.json:ro
+  mail:
+    image: axllent/mailpit:v1.34.0
+    ports: ["127.0.0.1:8027:8025"]
+  outbound:
+    image: node:24-alpine
+    user: node
+    networks: [isolated, outside]
+    command: ["node", "/srv/scripts/outbound.mjs"]
+    volumes:
+      - ./scripts/outbound.mjs:/srv/scripts/outbound.mjs:ro
+      - ./reader/providers.json:/srv/reader/providers.json:ro
+    mem_limit: 96m
+  inspector:
+    security_opt: ["seccomp=./scripts/chromium.json"]
+    environment:
+      IMPORT_PROXY: http://outbound:3128
+    depends_on: [outbound]
+    cpus: 2
+    pids_limit: 350
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    user: pwuser
+    init: true
+    working_dir: /srv
+    command: ["xvfb-run", "-a", "node", "scripts/inspector.mjs"]
+    volumes:
+      - ./scripts:/srv/scripts:ro
+      - ./reader/providers.json:/srv/reader/providers.json:ro
+      - ./node_modules/playwright:/srv/node_modules/playwright:ro
+      - ./node_modules/playwright-core:/srv/node_modules/playwright-core:ro
+    networks: [isolated]
+    mem_limit: 1g
+  media:
+    image: hense-runtime:local
+    user: node
+    networks: [uploads]
+    volumes:
+      - ./.local/media:/srv/media:ro
+    command: ["/srv/media"]
+    read_only: true
+    tmpfs: ["/tmp:size=128m,noexec,nosuid"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 64
+  web:
+    image: hense-runtime:local
+    build: .
+    networks: [default, isolated, uploads]
+    user: node
+    working_dir: /srv
+    command: ["sh","-ec","./app migrate --force; ./app schedule:work & exec ./app serve --host 0.0.0.0 --port 8097"]
+    ports: ["127.0.0.1:${HENSE_PORT:-8097}:8097"]
+    volumes:
+      - ./.local/app:/srv/app:ro
+      - ./public:/srv/public:ro
+      - ./storage:/srv/storage
+    environment:
+      APP_ENV: local
+      APP_NAME: Hense
+      APP_KEY: ${APP_KEY:?Run sh setup.sh}
+      APP_URL: http://localhost:${HENSE_PORT:-8097}
+      DATABASE_URL: postgres://hense:${DB_PASSWORD}@db:5432/hense?sslmode=disable
+      SESSION_DRIVER: database
+      CACHE_STORE: memory
+      INERTIA_SSR: "true"
+      INERTIA_SSR_URL: http://ssr:13714
+    depends_on:
+      db:
+        condition: service_healthy
+      ssr:
+        condition: service_started
+volumes:
+  hense-data:
+networks:
+  uploads: {internal: true}
+  isolated: {internal: true}
+  outside: {}
