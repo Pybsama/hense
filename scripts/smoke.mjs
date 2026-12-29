@@ -11,6 +11,8 @@ try {
         await p.goto(base, { waitUntil: 'networkidle' });
         if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + width + '.png' });
         assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
+        const repo = p.getByRole('link', { name: 'Open source on GitHub' });
+        assert.equal(await repo.count(), width > 920 ? 1 : 0);
         const href = await p.locator('article:has(.read) .permalink').first().getAttribute('href');
         const card = p.locator(`article:has(.permalink[href="${href}"])`);
         assert.ok(
@@ -37,6 +39,12 @@ try {
         assert.equal(await p.locator('article').count(), 1);
         await p.goto(base + '/explore?q=ChatGPT');
         await p.locator('article').first().waitFor();
+        assert.equal(await repo.count(), 1);
+        assert.equal(await repo.getAttribute('href'), 'https://github.com/nwogu/hense');
+        assert.equal(await repo.getAttribute('target'), '_blank');
+        assert.equal(await repo.evaluate((a) => a.closest('aside') !== null), width > 920);
+        assert.equal(await repo.locator('span').isVisible(), width > 920);
+        if (width <= 920) assert.ok((await repo.boundingBox()).width >= 44);
         await p.fill('input', 'no-such-post-abcxyz');
         await p.getByRole('button', { name: 'Search', exact: true }).click();
         await p.getByText('No matches').waitFor();

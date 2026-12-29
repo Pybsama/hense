@@ -33,11 +33,17 @@ export async function reviewUI(p, handle) {
  INSERT INTO replies(id,post,author,parent,body) VALUES(gen_random_uuid(),'${own}','${viewer}','${reply}','Hidden child ${tag}');
  COMMIT;`);
     try {
+        const repo = p.getByRole('link', { name: 'Open source on GitHub' });
+        assert.equal(await repo.getAttribute('href'), 'https://github.com/nwogu/hense');
         await p.setViewportSize({ width: 390, height: 844 });
         for (const q of [noPosts, '@' + noPosts]) {
             await go('/explore?q=' + q);
             await p.locator('.matches a[href="/u/' + noPosts + '"]').waitFor();
         }
+        assert.equal(await repo.getAttribute('href'), 'https://github.com/nwogu/hense');
+        const avatar = await p.getByRole('button', { name: 'My profile' }).boundingBox();
+        const icon = await repo.boundingBox();
+        assert.ok(icon.x + icon.width <= avatar.x + 1);
         await go('/u/' + other);
         await btn('Profile options').click();
         await btn('Block @' + other).click();

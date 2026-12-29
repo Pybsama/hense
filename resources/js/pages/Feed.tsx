@@ -48,6 +48,21 @@ function exploreUrl(query: string, tool: string) {
     if (tool) params.set('tool', tool);
     return '/explore' + (params.size ? '?' + params : '');
 }
+function RepoLink() {
+    return (
+        <a
+            className="repoLink"
+            href="https://github.com/nwogu/hense"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open source on GitHub"
+            title="Open source on GitHub"
+        >
+            <span>Open source on GitHub</span>
+        </a>
+    );
+}
+
 function Search({ query, tool }: { query: string; tool?: string }) {
     return (
         <form action="/explore" role="search" className="field row">
@@ -471,6 +486,7 @@ export default function Feed({
                                 <h1>{title}</h1>
                             </div>
                         )}
+                        {explore && <RepoLink />}
                         <div className="mobile member">
                             {me ? (
                                 <button
@@ -637,6 +653,7 @@ export default function Feed({
                             </Link>
                         ))}
                     </div>
+                    <RepoLink />
                 </aside>
             </div>
         </Community>
