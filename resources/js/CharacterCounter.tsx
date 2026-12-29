@@ -9,7 +9,9 @@ export function CharacterCounter({ value, limit }: { value: string; limit: numbe
     return (
         <span className="characterCounter" data-full={left === 0} title={label}>
             <span aria-hidden="true">{left} left</span>
-            <span className="counterLabel" role="status">{label}</span>
+            <span className="counterLabel" role="status">
+                {label}
+            </span>
         </span>
     );
 }

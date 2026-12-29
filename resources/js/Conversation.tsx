@@ -71,7 +71,12 @@ export function Conversation({
     card,
 }: {
     card?: boolean;
-    post: Pick<Post, 'source' | 'messages' | 'models'> & { available?: boolean; provider?: string; id?: string };
+    post: Pick<Post, 'source' | 'messages' | 'models'> & {
+        demo?: boolean;
+        available?: boolean;
+        provider?: string;
+        id?: string;
+    };
 }) {
     const [open, setOpen] = useRemember(false, 'preview.' + (post.id || 'composer'));
     const { csrf } = usePage().props;
@@ -160,7 +165,9 @@ export function Conversation({
                                 <Icon name="chevron-down" />
                             </button>
                         )}
-                        {post.source ? (
+                        {post.demo ? (
+                            <small className="muted">Demo conversation</small>
+                        ) : post.source ? (
                             <a
                                 onClick={track}
                                 className="outside"

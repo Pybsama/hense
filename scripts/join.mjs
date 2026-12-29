@@ -38,8 +38,8 @@ async function checkCounter(field, limit, shot) {
     assert.equal(await counter.count(), 0);
     await field.fill(sample.slice(0, start));
     assert.equal(await counter.locator('[aria-hidden]').textContent(), limit / 10 + ' left');
-    if (process.env.SHOTS) await p.screenshot({path: process.env.SHOTS + '/' + shot + '.png'});
-    await field.fill(sample.slice(0,limit));
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/' + shot + '.png' });
+    await field.fill(sample.slice(0, limit));
     assert.equal(await counter.getAttribute('data-full'), 'true');
     await field.press('End');
     await field.press('x');
@@ -61,20 +61,24 @@ async function checkPasskeyChanges() {
         );
         assert.equal(updated.trim(), '1');
     }
-    const request = (action, data = {}) => p.evaluate(async ({action, data}) => {
-        const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
-        const response = await fetch('/auth/' + action, {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify(data),
-        });
-        return { status: response.status, data: await response.json() };
-    }, {action, data});
+    const request = (action, data = {}) =>
+        p.evaluate(
+            async ({ action, data }) => {
+                const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
+                const response = await fetch('/auth/' + action, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify(data),
+                });
+                return { status: response.status, data: await response.json() };
+            },
+            { action, data },
+        );
 
     await click('My profile');
     await click('Edit profile');
     await p.getByText('Manage passkeys').click();
-    await p.getByText('Passkey 1', {exact:false}).first().waitFor();
+    await p.getByText('Passkey 1', { exact: false }).first().waitFor();
     await input('Display name', 'Unsaved name');
     assert.ok((await request('additional')).data.publicKey);
     // The same authenticator already has the account's passkey, as with a synced phone.
@@ -96,7 +100,7 @@ async function checkPasskeyChanges() {
     const options = (await request('additional')).data.reverify.publicKey;
     assert.equal(options.userVerification, 'required');
     assert.equal(options.allowCredentials.length, 1);
-    assert.equal((await request('reverify', {credential:{}})).status, 422);
+    assert.equal((await request('reverify', { credential: {} })).status, 422);
     assert.ok((await request('additional')).data.reverify);
 
     await p.evaluate(() => {
@@ -112,29 +116,38 @@ async function checkPasskeyChanges() {
 
     // Authenticate with the first device, then select another for creation.
     let verified = 0;
-    p.on('response', r => { if (r.url().endsWith('/auth/reverify') && r.ok()) verified++; });
-    await p.route('**/auth/reverify', async route => {
-        await c.send('WebAuthn.removeVirtualAuthenticator', first);
-        await add();
-        await route.continue();
-    }, {times:1});
+    p.on('response', (r) => {
+        if (r.url().endsWith('/auth/reverify') && r.ok()) verified++;
+    });
+    await p.route(
+        '**/auth/reverify',
+        async (route) => {
+            await c.send('WebAuthn.removeVirtualAuthenticator', first);
+            await add();
+            await route.continue();
+        },
+        { times: 1 },
+    );
     await click('Add a passkey');
-    await p.getByText('Passkey 2', {exact:false}).waitFor();
+    await p.getByText('Passkey 2', { exact: false }).waitFor();
     assert.equal(verified, 1);
     assert.ok((await request('additional')).data.publicKey);
     expire();
-    p.once('dialog', d => d.accept());
+    p.once('dialog', (d) => d.accept());
     await p.getByText('Remove key').first().click();
-    await p.getByText('Remove key').first().waitFor({state:'detached'});
+    await p.getByText('Remove key').first().waitFor({ state: 'detached' });
     assert.equal(verified, 2);
     const keys = (await request('keys')).data;
     assert.equal(keys.length, 1);
-    assert.equal((await request('remove', {key:keys[0].id})).status, 422);
+    assert.equal((await request('remove', { key: keys[0].id })).status, 422);
     assert.equal(await p.getByLabel('Display name').inputValue(), 'Unsaved name');
     await click('Sign out');
     await click('Sign in');
     await click('Sign in with a passkey');
-    await p.locator('.rail').getByText('@' + handle).waitFor();
+    await p
+        .locator('.rail')
+        .getByText('@' + handle)
+        .waitFor();
     console.log('Inline verification, cancellation, add, remove, last-key protection and sign-in passed');
 }
 async function verify() {
@@ -174,9 +187,11 @@ try {
     const link = 'https://cursor.com/s/abc123?view=a%2Bb&lang=en#turn-3';
     await field.fill(link + '?access_%74oken=private');
     await p.getByText(/without private access/).waitFor();
-    assert.ok(!JSON.stringify(await p.evaluate(() => ({...sessionStorage}))).includes('access_%74oken'));
+    assert.ok(!(await p.evaluate(() => JSON.stringify(sessionStorage))).includes('access_%74oken'));
     const check = p.waitForRequest('**/write/preview');
-    await p.route('**/write/preview', route => route.fulfill({ status: 422, json: {error:'Test preview'} }), {times:1});
+    await p.route('**/write/preview', (route) => route.fulfill({ status: 422, json: { error: 'Test preview' } }), {
+        times: 1,
+    });
     await field.fill(link);
     assert.equal((await check).postDataJSON().url, link);
     await field.fill('');
