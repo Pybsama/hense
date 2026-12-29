@@ -189,11 +189,20 @@ try {
     await p.getByText(/without private access/).waitFor();
     assert.ok(!(await p.evaluate(() => JSON.stringify(sessionStorage))).includes('access_%74oken'));
     const check = p.waitForRequest('**/write/preview');
-    await p.route('**/write/preview', (route) => route.fulfill({ status: 422, json: { error: 'Test preview' } }), {
+    await p.route('**/write/preview', (route) => route.fulfill({ json: { id: randomUUID(), messages: [] } }), {
         times: 1,
     });
     await field.fill(link);
     assert.equal((await check).postDataJSON().url, link);
+    await click('More models');
+    const choices = p.locator('dialog .modelResults button');
+    await choices.first().waitFor();
+    for (let i = 0; i < 3; i++) await choices.first().click();
+    await p.getByText('3 of 3', { exact: true }).waitFor();
+    assert.ok(await choices.first().isDisabled());
+    await p.locator('dialog .chip[aria-pressed=true]').first().click();
+    assert.ok(await choices.first().isEnabled());
+    await click('Change link');
     await field.fill('');
     await checkCounter(p.getByLabel('Description'), 2000, 'post');
     await p.keyboard.press('Escape');

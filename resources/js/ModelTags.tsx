@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { suggested } from './Providers';
 import { Icon } from './Icon';
 
+export const modelLimit = 3;
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '');
 export function ModelTags({
     url,
@@ -37,6 +38,7 @@ export function ModelTags({
                 className="chip"
                 key={m}
                 aria-pressed={on}
+                disabled={!on && tags.length >= modelLimit}
                 onClick={() => choose(on ? tags.filter((t) => t !== m) : [...tags, m])}
             >
                 {on && <Icon name="check" />}
@@ -47,7 +49,12 @@ export function ModelTags({
     return (
         <div>
             <div className="between">
-                <b>Model tags</b>
+                <div className="row">
+                    <b>Model tags</b>
+                    <small role="status">
+                        {tags.length ? tags.length + ' of ' + modelLimit : 'Up to ' + modelLimit}
+                    </small>
+                </div>
                 {error ? (
                     <button type="button" className="accent mini" onClick={load}>
                         Retry loading models

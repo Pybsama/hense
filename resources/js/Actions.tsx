@@ -1,5 +1,5 @@
 import { CharacterCounter, postLimit } from './CharacterCounter';
-import { ModelTags } from './ModelTags';
+import { ModelTags, modelLimit } from './ModelTags';
 import { identify, linkIssue } from './Providers';
 import { Icon } from './Icon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -711,7 +711,7 @@ export function Tools({
                     ) : (
                         <button
                             className="cta"
-                            disabled={!preview || expired || !!busy}
+                            disabled={!preview || expired || !!busy || tags.length > modelLimit}
                             aria-label="Publish"
                             onClick={() =>
                                 run('Publishing…', async () => {

@@ -28,7 +28,10 @@ test('ChatGPT requires evidence of both speakers. Preserve the supported opening
     const prompt = '<li data-message-role="user"><span data-user-message-copy>Hello</span></li>';
     const answer = '<li data-message-role="assistant"><div data-assistant-markdown-root>World</div></li>';
     const load = (html) => p.setContent('<ol data-conversation-transcript>' + html + '</ol>');
+    const timer =
+        '<li data-message-role="assistant"><div data-assistant-markdown-root><div data-assistant-reasoning-summary>Worked for 12s</div></div></li>';
     for (const html of [
+        prompt + timer,
         prompt + prompt,
         prompt + '<li data-message-role="assistant"><div data-assistant-markdown-root><button>Copy</button></div></li>',
         '<li data-message-role="user">Missing</li>' + answer,
@@ -36,6 +39,17 @@ test('ChatGPT requires evidence of both speakers. Preserve the supported opening
         await load(html);
         for (const read of [true, false]) await assert.rejects(readChatGPT(p, p.url(), read));
     }
+    await load(prompt + timer + prompt + answer + prompt + answer);
+    assert.equal(await readChatGPT(p, p.url(), false), true);
+    assert.deepEqual(
+        (await readChatGPT(p, p.url(), true)).map(({ role, text }) => [role, text]),
+        [
+            ['user', 'Hello'],
+            ['user', 'Hello'],
+            ['assistant', 'World'],
+            ['user', 'Hello'],
+        ],
+    );
     await load(prompt + answer + '<li data-message-role="tool">Hidden</li>' + prompt);
     assert.equal(await readChatGPT(p, p.url(), false), true);
     assert.deepEqual(

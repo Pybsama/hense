@@ -104,33 +104,36 @@ export function Conversation({
     const name = (m: Post['messages'][number], i: number) =>
         m.role === 'user' ? (i ? 'Follow-up' : 'Original prompt') : provider;
     const has = post.messages.length > 0;
+    const linkOnly = !has && post.available !== false;
     const Summary = card ? 'div' : 'button';
     return (
-        <div ref={box} className={'chat' + (open ? ' reading' : '')}>
+        <div ref={box} className={'chat' + (linkOnly ? ' linkOnly' : open ? ' reading' : '')}>
             <div className="chathead row">
                 <b className="row">
                     <Tool name={provider} />
                 </b>
-                {open ? (
+                {has && open ? (
                     <button className="fold" aria-expanded="true" onClick={toggle}>
                         Collapse
                         <Icon name="chevron-down" />
                     </button>
                 ) : (
-                    post.models.map((m) => (
-                        <span className="tag" key={m}>
-                            {m}
-                        </span>
-                    ))
+                    post.models.length > 0 && (
+                        <div className="chatModels">
+                            {post.models.map((m) => (
+                                <span className="tag" key={m}>
+                                    {m}
+                                </span>
+                            ))}
+                        </div>
+                    )
                 )}
             </div>
             {post.available === false ? (
                 <div className="section muted">Original conversation unavailable. This post is still here.</div>
             ) : (
                 <>
-                    {!has ? (
-                        <div className="section muted">Preview unavailable.</div>
-                    ) : open ? (
+                    {!has ? null : open ? (
                         post.messages.map((m, i) => (
                             <div className="turn" key={i}>
                                 <b className={m.role === 'user' ? 'accent' : ''}>{name(m, i)}</b>
