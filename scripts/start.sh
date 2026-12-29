@@ -17,4 +17,13 @@ GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -o .local/media ./cmd/media
 docker compose up -d --force-recreate media
 npm run build:ssr
 docker compose up -d --force-recreate --no-deps ssr web
-curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused --output /dev/null "http://localhost:${HENSE_PORT:-8097}/"
+url="http://localhost:${HENSE_PORT:-8097}/"
+for attempt in $(seq 1 45); do
+    if curl -fs --max-time 4 "$url" >/dev/null; then
+        echo "Hense is ready at $url"
+        exit 0
+    fi
+    sleep 1
+done
+echo 'Hense did not start. Check docker compose logs web ssr.' >&2
+exit 1

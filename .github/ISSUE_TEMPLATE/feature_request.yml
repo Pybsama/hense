@@ -1,0 +1,19 @@
+name: Suggest a feature
+description: Describe a problem and a small change that would help.
+labels: [enhancement]
+body:
+    - type: markdown
+      attributes:
+          value: This issue is public. Omit real chat links, passwords, codes and personal data. Use the private channel for security reports.
+    - type: textarea
+      id: problem
+      attributes:
+          label: What are you trying to do?
+      validations:
+          required: true
+    - type: textarea
+      id: change
+      attributes:
+          label: What would improve the experience?
+      validations:
+          required: true

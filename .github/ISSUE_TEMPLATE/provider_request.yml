@@ -1,0 +1,25 @@
+name: Add or fix a provider
+description: Request support for a public AI conversation format.
+labels: [provider]
+body:
+    - type: markdown
+      attributes:
+          value: This issue is public. Omit real chat links, passwords, codes and personal data. Use the private channel for security reports.
+    - type: textarea
+      id: provider
+      attributes:
+          label: Which provider and share format? Replace real IDs with placeholders.
+      validations:
+          required: true
+    - type: textarea
+      id: access
+      attributes:
+          label: What can someone see when signed out?
+      validations:
+          required: true
+    - type: textarea
+      id: expected
+      attributes:
+          label: What should Hense import?
+      validations:
+          required: true
