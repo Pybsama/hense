@@ -164,7 +164,10 @@ func Write(r *web.Request) *web.Response {
 		}
 		return web.JSON(M{"id": id, "messages": b})
 	case "publish":
-		if len(f.Models) > len(Models) || utf8.RuneCountInString(f.Description) > 2000 || utf8.RuneCountInString(f.Alt) > 300 {
+		if len(f.Models) > 3 {
+			return fail("Choose up to 3 model tags.")
+		}
+		if utf8.RuneCountInString(f.Description) > 2000 || utf8.RuneCountInString(f.Alt) > 300 {
 			return fail("Check the post length and tags.")
 		}
 		if f.Models == nil {

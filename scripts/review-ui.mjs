@@ -17,6 +17,7 @@ export async function reviewUI(p, handle) {
         target = randomUUID(),
         reply = randomUUID(),
         own = randomUUID();
+    const tags = ['GPT-5', 'Claude Sonnet 4.6', 'Gemini 3 Pro'];
     const viewer = sql("SELECT identity FROM users WHERE handle='" + handle + "'");
     assert.match(viewer, /^[a-f0-9-]{36}$/);
     const btn = (name) => p.getByRole('button', { name, exact: true }).first();
@@ -28,6 +29,7 @@ export async function reviewUI(p, handle) {
  INSERT INTO users(identity,email,handle,name) VALUES ('${target}','${other}@example.test','${other}','River'),(gen_random_uuid(),'${noPosts}@example.test','${noPosts}','Lake');
  INSERT INTO sources(url) VALUES('${source}');
  INSERT INTO posts(id,owner,source_url,description,preview) VALUES('${id}','${target}','${source}','Claude ${tag}','[{"role":"user","text":"Hello"},{"role":"assistant","text":"World"}]'),('${own}','${viewer}','${source}','Own ${tag}','[]');
+ UPDATE posts SET models='${JSON.stringify(tags)}' WHERE id='${own}';
  INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${own}','${viewer}','Test '||n FROM generate_series(1,42) n;
  INSERT INTO replies(id,post,author,body) VALUES('${reply}','${own}','${target}','New message ${tag}');
  INSERT INTO replies(id,post,author,parent,body) VALUES(gen_random_uuid(),'${own}','${viewer}','${reply}','Hidden child ${tag}');
@@ -86,6 +88,9 @@ export async function reviewUI(p, handle) {
         assert.equal(p.url(), base + '/explore?q=' + tag);
         await go('/p/' + own);
         assert.equal(await p.locator('.chat .read').count(), 0);
+        const compact = p.locator('.chat.linkOnly');
+        assert.deepEqual(await compact.locator('.tag').allTextContents(), tags);
+        assert.ok(await compact.evaluate((card) => card.scrollWidth === card.clientWidth));
         assert.equal(await p.locator('.chathead + .chatactions a.outside').getAttribute('href'), '/original/' + own);
         assert.equal(await p.locator('.response').count(), 40);
         await btn('Load more replies').click();
@@ -109,9 +114,9 @@ export async function reviewUI(p, handle) {
         const preview = sql(
             `INSERT INTO previews(owner,url,messages) VALUES ('${viewer}','${exact}','[]') RETURNING id`,
         );
-        const publish = (url) =>
+        const publish = (url, models = []) =>
             p.evaluate(
-                async ({ preview, url }) => {
+                async ({ preview, url, models }) => {
                     const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
                     const response = await fetch('/write/publish', {
                         method: 'POST',
@@ -120,14 +125,15 @@ export async function reviewUI(p, handle) {
                             'Content-Type': 'application/json',
                             Accept: 'application/json',
                         },
-                        body: JSON.stringify({ preview, url }),
+                        body: JSON.stringify({ preview, url, models }),
                     });
                     return response.json();
                 },
-                { preview, url },
+                { preview, url, models },
             );
         assert.equal((await publish(source + '?changed=1')).expired, true);
-        assert.deepEqual(await publish(exact), { existing: true, id: own });
+        assert.equal((await publish(exact, [...tags, 'GPT-4o'])).error, 'Choose up to 3 model tags.');
+        assert.deepEqual(await publish(exact, tags), { existing: true, id: own });
         sql(`UPDATE posts SET original_url='${exact}' WHERE id='${id}'`);
         const open = () => p.request.get(base + '/original/' + id, { maxRedirects: 0 });
         assert.equal((await open()).headers().location, exact);

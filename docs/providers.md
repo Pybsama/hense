@@ -27,6 +27,6 @@ For an optional manual check, run `node scripts/chat.mjs check 'SHARE_URL'` loca
 
 ## Model tags
 
-After a public chat is verified, select an optional suggestion or choose More models. Search by model name across providers. Choose several tags or click a selected tag to remove it. Hense does not infer a model from a chat URL.
+After a public chat is verified, select an optional suggestion or choose More models. Search by model name across providers. Choose up to three tags or click a selected tag to remove it. Hense does not infer a model from a chat URL.
 
 The composer loads a local list only when a preview is present. The server validates selections against that same list. To update it, run `npm run models:refresh` followed by `npm run dev`. This is a manual refresh. The script reads the [models.dev chat catalog](https://models.dev/api.json?type=chat), filters for text models from selected providers, removes duplicate names and preserves older tag labels for drafts. The catalog license is in reader/models.LICENSE. No drafts or chat URLs go to models.dev.
