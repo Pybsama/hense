@@ -85,6 +85,8 @@ export async function reviewUI(p, handle) {
         await p.locator('.discussion').waitFor();
         assert.equal(p.url(), base + '/explore?q=' + tag);
         await go('/p/' + own);
+        assert.equal(await p.locator('.chat .read').count(), 0);
+        assert.equal(await p.locator('.chathead + .chatactions a.outside').getAttribute('href'), '/original/' + own);
         assert.equal(await p.locator('.response').count(), 40);
         await btn('Load more replies').click();
         await p.locator('.response').nth(43).waitFor();

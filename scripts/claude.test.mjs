@@ -32,6 +32,11 @@ test('only public text and attachment flags survive, up to four turns', () => {
     ]);
     assert.equal(parseClaude(data, 'abc', false), true);
 });
+test('a confirmed public exchange with no shareable answer supports a compact card', () => {
+    const data = { ...share, chat_messages: [prompt, { sender: 'assistant', content: [{ type: 'tool_result' }] }] };
+    assert.deepEqual(parseClaude(data, 'abc', true), []);
+    assert.equal(parseClaude(data, 'abc', false), true);
+});
 test('unverified snapshots cannot be previewed or published', () => {
     for (const patch of [
         { uuid: 'different' },

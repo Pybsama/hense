@@ -29,6 +29,9 @@ try {
     assert.equal(new Set(ids).size, 27);
     assert.equal(await p.getByText('Load more').count(), 0);
     assert.equal(await p.locator('article .read').count(), 0);
+    assert.equal(await p.locator('article .chathead + .chatactions').count(), 27);
+    assert.equal(await p.getByText('View full chat', { exact: true }).count(), 27);
+    assert.equal(await p.locator('article a.outside').count(), 0);
     console.log('Paging, tied timestamps and source-only cards passed');
 } finally {
     sql(

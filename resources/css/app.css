@@ -1315,6 +1315,10 @@ dialog .reading > .chathead {
     padding: 0 16px;
     gap: 6px;
 }
+.chathead + .chatactions {
+    border-top: 0;
+    justify-content: flex-end;
+}
 .chatactions .read {
     width: auto;
     padding-inline: 0;

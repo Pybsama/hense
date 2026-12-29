@@ -128,9 +128,7 @@ export function Conversation({
                 <div className="section muted">Original conversation unavailable. This post is still here.</div>
             ) : (
                 <>
-                    {!has ? (
-                        <div className="section muted">Preview unavailable.</div>
-                    ) : open ? (
+                    {!has ? null : open ? (
                         post.messages.map((m, i) => (
                             <div className="turn" key={i}>
                                 <b className={m.role === 'user' ? 'accent' : ''}>{name(m, i)}</b>

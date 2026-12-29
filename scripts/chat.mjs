@@ -102,6 +102,9 @@ function visibleExchange(nodes, userSelector) {
                 ),
             ).some(visible);
         if (!text && !attachment) {
+            // ChatGPT sometimes shows only a work timer before the next prompt.
+            // Skip that row without counting it as evidence of a reply.
+            if (chatGPT && role === 'assistant' && n.querySelector('[data-assistant-reasoning-summary]')) continue;
             if (chatGPT) break;
             continue;
         }
