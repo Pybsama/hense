@@ -47,6 +47,14 @@ try {
     const p = await browser.newPage({ javaScriptEnabled: false });
     await p.goto(base);
     await p.locator('article .summary').first().waitFor();
+    for (const path of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']) {
+        const link = p.locator(
+            `head link[rel~="icon"][href^="${path}"], head link[rel="apple-touch-icon"][href^="${path}"]`,
+        );
+        const response = await p.request.get(new URL(await link.getAttribute('href'), base).href);
+        assert.equal(response.status(), 200, path);
+        assert.match(response.headers()['content-type'], /^image\//, path);
+    }
     assert.equal((await p.goto(base + '/p/missing')).status(), 404);
     console.log('Server HTML and 404 passed');
 } finally {
