@@ -81,7 +81,10 @@ export function Tools({
         if (step !== 'post' || !draftKey) return;
         try {
             if (dirty)
-                sessionStorage.setItem(storageKey, JSON.stringify({ url: linkIssue(url) ? '' : url, description, tags, preview, media, alt }));
+                sessionStorage.setItem(
+                    storageKey,
+                    JSON.stringify({ url: linkIssue(url) ? '' : url, description, tags, preview, media, alt }),
+                );
             else sessionStorage.removeItem(storageKey);
             storedOk(true);
         } catch {
@@ -167,12 +170,14 @@ export function Tools({
         if (!result.reverify) return result;
 
         status('Verify with an existing passkey…');
-        const credential = await navigator.credentials.get({
-            publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(result.reverify.publicKey),
-        }).catch((error) => {
-            if (!(error instanceof DOMException)) throw error;
-            throw Error('Verification didn’t finish. Choose an existing Hense passkey and try again.');
-        });
+        const credential = await navigator.credentials
+            .get({
+                publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(result.reverify.publicKey),
+            })
+            .catch((error) => {
+                if (!(error instanceof DOMException)) throw error;
+                throw Error('Verification didn’t finish. Choose an existing Hense passkey and try again.');
+            });
         if (!credential) throw Error('Verification cancelled.');
         await api('auth/reverify', { credential: (credential as PublicKeyCredential).toJSON() });
         status(action === 'remove' ? 'Removing…' : 'Waiting for your new passkey…');
@@ -188,14 +193,16 @@ export function Tools({
         } catch (error) {
             if (!(error instanceof DOMException)) throw error;
             if (error.name === 'InvalidStateError')
-                throw Error('A Hense passkey is already saved here. Choose another password manager or security key to add a backup.');
+                throw Error(
+                    'A Hense passkey is already saved here. Choose another password manager or security key to add a backup.',
+                );
             throw Error('Couldn’t save a new passkey. Try again or choose another password manager.');
         }
         if (!key) throw Error('Passkey creation cancelled.');
         await api('auth/register', { credential: (key as PublicKeyCredential).toJSON() });
     }
     function pass(register: boolean) {
-        run('Waiting for your passkey…', async () => {
+        void run('Waiting for your passkey…', async () => {
             if (!window.PublicKeyCredential || !PublicKeyCredential.parseCreationOptionsFromJSON)
                 throw Error('Use a recent browser with passkey support to sign in with a passkey.');
             const key = register
@@ -213,7 +220,7 @@ export function Tools({
         });
     }
     function send() {
-        run('Sending…', async () => {
+        void run('Sending…', async () => {
             await api('auth/send', { email, purpose });
             digits('');
             set('code');
@@ -230,7 +237,7 @@ export function Tools({
             return;
         }
         percent(0);
-        run(
+        void run(
             'Uploading',
             () =>
                 new Promise<void>((resolve, reject) => {
@@ -385,16 +392,18 @@ export function Tools({
                 className="stack"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    run('Verifying…', async () => {
+                    void run('Verifying…', async () => {
                         registration(await api('auth/verify', { email, code }));
                         set('register');
                     });
                 }}
             >
                 <p>Enter the six-digit code for {email}. It expires in 10 minutes.</p>
-                {window.location.hostname === 'localhost' && <a className="accent" href="http://localhost:8027" target="_blank" rel="noreferrer">
-                    Open local inbox ↗
-                </a>}
+                {window.location.hostname === 'localhost' && (
+                    <a className="accent" href="http://localhost:8027" target="_blank" rel="noreferrer">
+                        Open local inbox ↗
+                    </a>
+                )}
                 <label>
                     Verification code
                     <input
@@ -438,7 +447,7 @@ export function Tools({
                 className="stack"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    run('Saving…', async () => {
+                    void run('Saving…', async () => {
                         const result = await api('write/profile', profile);
                         if (
                             sessionStorage.getItem('hense.compose') ||
@@ -497,7 +506,8 @@ export function Tools({
                 {me?.handle && (
                     <details
                         onToggle={(e) => {
-                            if (e.currentTarget.open) run('Loading…', async () => listKeys(await api('auth/keys')));
+                            if (e.currentTarget.open)
+                                void run('Loading…', async () => listKeys(await api('auth/keys')));
                         }}
                     >
                         <summary>Manage passkeys</summary>
@@ -515,7 +525,7 @@ export function Tools({
                                                     key.label,
                                                 );
                                                 if (label !== null)
-                                                    run('Saving…', async () => {
+                                                    void run('Saving…', async () => {
                                                         await api('auth/label', { key: key.id, label });
                                                         listKeys(await api('auth/keys'));
                                                     });
@@ -537,7 +547,7 @@ export function Tools({
                                                             ' and sign out other devices?',
                                                     )
                                                 )
-                                                    run('Removing…', async () => {
+                                                    void run('Removing…', async () => {
                                                         await changePasskey('remove', key.id);
                                                         listKeys(await api('auth/keys'));
                                                     });

@@ -16,6 +16,7 @@ import (
 )
 
 type Post struct {
+	Demo        bool   `json:"demo,omitempty"`
 	PublicID    string `json:"publicId"`
 	Available   bool   `json:"available"`
 	Likes       int    `json:"likes"`
@@ -140,8 +141,13 @@ func Show(r *web.Request) *web.Response {
 			log.Print(err)
 			return web.Abort(500)
 		}
-		p.Provider = providerName(p.Provider)
-		if p.Available && me != nil && p.Provider != "" {
+		if os.Getenv("APP_ENV") == "local" && strings.HasPrefix(p.Provider, "demo:") {
+			p.Demo = true
+			p.Provider = strings.TrimPrefix(p.Provider, "demo:")
+		} else {
+			p.Provider = providerName(p.Provider)
+		}
+		if !p.Demo && p.Available && me != nil && p.Provider != "" {
 			p.Source = "/original/" + p.ID
 		}
 		posts = append(posts, p)

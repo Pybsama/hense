@@ -389,7 +389,7 @@ export function Discussion({ post, close, total }: { post: Post; close?: () => v
                     className="replyBox row"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        send(id);
+                        void send(id);
                     }}
                 >
                     <input

@@ -44,7 +44,7 @@ func providerName(url string) string {
 func providerSearch(query string) string {
 	for _, p := range providers {
 		if strings.EqualFold(query, p.Name) {
-			return p.match.String()
+			return p.match.String() + "|^demo:" + regexp.QuoteMeta(p.Name) + "$"
 		}
 	}
 	return ""

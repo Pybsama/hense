@@ -3,6 +3,7 @@
     "type": "module",
     "scripts": {
         "dev": "sh scripts/start.sh",
+        "seed": "sh scripts/seed.sh",
         "dev:vite": "vp dev",
         "build": "vp build",
         "build:ssr": "vp build && vp build --ssr",

@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 
 type Message = { role: 'user' | 'assistant'; text: string; attachment: boolean };
 export type Post = Profile & {
+    demo?: boolean;
     likes: number;
     liked: boolean;
     following: boolean;

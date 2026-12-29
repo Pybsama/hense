@@ -98,18 +98,28 @@ export async function reviewUI(p, handle) {
         assert.ok([302, 303].includes(original.status()), 'member redirect ' + original.status());
         assert.equal(original.headers().location, source);
         const exact = source + '?view=a%2Bb&lang=en&lang=fr#turn-3';
-        const preview = sql(`INSERT INTO previews(owner,url,messages) VALUES ('${viewer}','${exact}','[]') RETURNING id`);
-        const publish = url => p.evaluate(async ({preview, url}) => {
-            const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
-            const response = await fetch('/write/publish', {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({preview, url}),
-            });
-            return response.json();
-        }, {preview, url});
+        const preview = sql(
+            `INSERT INTO previews(owner,url,messages) VALUES ('${viewer}','${exact}','[]') RETURNING id`,
+        );
+        const publish = (url) =>
+            p.evaluate(
+                async ({ preview, url }) => {
+                    const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
+                    const response = await fetch('/write/publish', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': csrf,
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify({ preview, url }),
+                    });
+                    return response.json();
+                },
+                { preview, url },
+            );
         assert.equal((await publish(source + '?changed=1')).expired, true);
-        assert.deepEqual(await publish(exact), {existing: true, id: own});
+        assert.deepEqual(await publish(exact), { existing: true, id: own });
         sql(`UPDATE posts SET original_url='${exact}' WHERE id='${id}'`);
         const open = () => p.request.get(base + '/original/' + id, { maxRedirects: 0 });
         assert.equal((await open()).headers().location, exact);

@@ -45,8 +45,8 @@ try {
         const search = await (await fetch(base + '/explore?q=' + marker)).text();
         assert.equal(search.includes('Preserved description'), visible);
     }
-    const raw = async path => (await fetch(base + path)).text();
-    const head = async path => (await raw(path)).split('</head>')[0];
+    const raw = async (path) => (await fetch(base + path)).text();
+    const head = async (path) => (await raw(path)).split('</head>')[0];
     const page = await head('/p/' + id);
     assert.equal(page.match(/<title /g)?.length, 1);
     assert.match(page, /Preserved description · @test on Hense/);
@@ -60,7 +60,7 @@ try {
     const png = Buffer.from(await image.arrayBuffer());
     assert.equal(png.readUInt32BE(16), 1200);
     assert.equal(png.readUInt32BE(20), 630);
-    assert.equal((await fetch(image.url, {headers:{'If-None-Match':image.headers.get('etag')}})).status,304);
+    assert.equal((await fetch(image.url, { headers: { 'If-None-Match': image.headers.get('etag') } })).status, 304);
     assert.ok((await raw('/sitemap.xml')).includes('/p/' + id));
     assert.match(await head('/explore?q=' + marker), /noindex, follow/);
     assert.match(await head('/explore?tool=Codex'), /Explore Codex projects/);
@@ -69,7 +69,7 @@ try {
     sql(`UPDATE sources SET available=false WHERE url='${url}'`);
     assert.ok(!(await head('/p/' + id)).includes(marker));
     sql(`UPDATE posts SET removed=true WHERE id='${id}'`);
-    assert.equal((await fetch(image.url)).status,404);
+    assert.equal((await fetch(image.url)).status, 404);
     assert.ok(!(await raw('/sitemap.xml')).includes('/p/' + id));
     console.log('URL checks, revocation, search and restoration passed');
 } finally {
