@@ -382,6 +382,34 @@ aside {
     gap: 16px;
     padding-top: 15px;
 }
+.repoLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+.repoLink::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: url('/github.svg') center / contain no-repeat;
+}
+.repoLink:hover,
+.repoLink:focus-visible {
+    color: var(--a);
+}
+aside .repoLink {
+    align-self: center;
+    min-height: 40px;
+    margin-top: -10px;
+}
+.top .repoLink {
+    display: none;
+}
 aside .soft,
 .mini {
     font-size: 13px;
@@ -673,6 +701,19 @@ dialog[open] {
     }
 }
 @media (max-width: 920px) {
+    .top .repoLink {
+        display: inline-flex;
+        margin-left: auto;
+        width: 44px;
+        height: 44px;
+    }
+    .top .repoLink::before {
+        width: 17px;
+        height: 17px;
+    }
+    .top .repoLink span {
+        display: none;
+    }
     aside {
         display: none;
     }
