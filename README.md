@@ -2,6 +2,8 @@
 
 # Hense
 
+[![MIT license](https://img.shields.io/badge/license-MIT-22845b)](LICENSE.md) [![Production](https://github.com/nwogu/hense/actions/workflows/production.yml/badge.svg?branch=main)](https://github.com/nwogu/hense/actions/workflows/production.yml)
+
 **Discover what's possible with AI through the people using it.**
 
 Hense is an open-source social platform where people share what they built, solved or learned with AI. Every post includes a public conversation so you can see how they got there.
